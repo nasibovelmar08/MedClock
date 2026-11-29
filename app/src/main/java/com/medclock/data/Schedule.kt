@@ -1,0 +1,147 @@
+package com.medclock.data
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+object Schedule {
+    val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    fun parseTime(s: String): LocalTime? = runCatching { LocalTime.parse(s.trim(), HHMM) }.getOrNull()
+
+    fun parseTimes(s: String): List<LocalTime> =
+        s.split(',').mapNotNull { parseTime(it) }.distinct().sorted()
+
+    fun formatTimes(list: List<LocalTime>): String =
+        list.distinct().sorted().joinToString(",") { it.format(HHMM) }
+
+    fun intervalTimes(start: LocalTime, hours: Int): List<LocalTime> {
+        val step = hours.coerceIn(1, 24) * 60
+        val result = mutableListOf<LocalTime>()
+        var minutes = 0
+        while (minutes < 24 * 60) {
+            result += start.plusMinutes(minutes.toLong())
+            minutes += step
+        }
+        return result.distinct().sorted()
+    }
+
+    fun timesOf(m: Medicine): List<LocalTime> =
+        if (m.scheduleType == Medicine.TYPE_INTERVAL) {
+            intervalTimes(parseTime(m.intervalStart) ?: LocalTime.of(8, 0), m.intervalHours)
+        } else parseTimes(m.times)
+
+    fun isActiveOn(m: Medicine, date: LocalDate): Boolean {
+        val d = date.toEpochDay()
+        if (d < m.startDate) return false
+        if (m.endDate != null && d > m.endDate) return false
+        return m.daysMask and (1 shl (date.dayOfWeek.value - 1)) != 0
+    }
+
+    /** All planned dose moments on a date according to the schedule (no creation filter). */
+    fun rawOccurrencesOn(m: Medicine, date: LocalDate): List<Long> =
+        if (!isActiveOn(m, date)) emptyList()
+        else timesOf(m).map { date.atTime(it).atZone(zone).toInstant().toEpochMilli() }
+
+    /** Occurrences that existed while the medicine was in the list (for history / today). */
+    fun occurrencesOn(m: Medicine, date: LocalDate): List<Long> =
+        rawOccurrencesOn(m, date).filter { t ->
+            t >= m.createdAt - 60_000 && (m.archivedAt == null || t < m.archivedAt)
+        }
+
+    fun nextAfter(m: Medicine, after: Long): Long? {
+        if (m.archivedAt != null) return null
+        var date = Instant.ofEpochMilli(after).atZone(zone).toLocalDate()
+        repeat(400) {
+            rawOccurrencesOn(m, date).firstOrNull { it > after }?.let { return it }
+            if (m.endDate != null && date.toEpochDay() > m.endDate) return null
+            date = date.plusDays(1)
+        }
+        return null
+    }
+
+    fun dayStart(date: LocalDate): Long = date.atStartOfDay(zone).toInstant().toEpochMilli()
+
+    fun toDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+
+    fun timeText(millis: Long): String =
+        Instant.ofEpochMilli(millis).atZone(zone).toLocalTime().format(HHMM)
+
+    private val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+    fun dayName(index: Int) = dayNames[index]
+
+    fun summary(m: Medicine): String {
+        val parts = mutableListOf<String>()
+        parts += if (m.scheduleType == Medicine.TYPE_INTERVAL) {
+            "каждые ${m.intervalHours} ч с ${m.intervalStart}"
+        } else timesOf(m).joinToString(", ") { it.format(HHMM) }
+        parts += if (m.daysMask == Medicine.ALL_DAYS) "каждый день"
+        else (0..6).filter { m.daysMask and (1 shl it) != 0 }.joinToString(", ") { dayNames[it] }
+        if (m.endDate != null) {
+            parts += "до " + LocalDate.ofEpochDay(m.endDate).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        }
+        return parts.joinToString(" · ")
+    }
+}
+
+enum class DoseState { UPCOMING, DUE, TAKEN, SKIPPED, MISSED }
+
+data class DoseItem(
+    val medicine: Medicine,
+    val time: Long,
+    val log: DoseLog?,
+    val state: DoseState,
+)
+
+object Doses {
+    /** How long after the planned time an unanswered dose is shown as "waiting" before "missed". */
+    const val MISSED_AFTER_MS = 2 * 60 * 60 * 1000L
+
+    fun stateOf(time: Long, log: DoseLog?, now: Long): DoseState = when (log?.status) {
+        DoseLog.TAKEN -> DoseState.TAKEN
+        DoseLog.SKIPPED -> DoseState.SKIPPED
+        DoseLog.MISSED -> DoseState.MISSED
+        else -> when {
+            time > now -> DoseState.UPCOMING
+            now - time < MISSED_AFTER_MS -> DoseState.DUE
+            else -> DoseState.MISSED
+        }
+    }
+
+    fun forDay(date: LocalDate, medicines: List<Medicine>, logs: List<DoseLog>, now: Long): List<DoseItem> {
+        val from = Schedule.dayStart(date)
+        val to = Schedule.dayStart(date.plusDays(1))
+        val dayLogs = logs.filter { it.scheduledAt in from until to }
+        val byKey = dayLogs.associateBy { it.medicineId to it.scheduledAt }
+        val medsById = medicines.associateBy { it.id }
+        val items = mutableListOf<DoseItem>()
+        val used = HashSet<Pair<Long, Long>>()
+        for (m in medicines) {
+            for (t in Schedule.occurrencesOn(m, date)) {
+                val key = m.id to t
+                val log = byKey[key]
+                used += key
+                items += DoseItem(m, t, log, stateOf(t, log, now))
+            }
+        }
+        for (log in dayLogs) {
+            val key = log.medicineId to log.scheduledAt
+            if (key in used) continue
+            val m = medsById[log.medicineId] ?: continue
+            items += DoseItem(m, log.scheduledAt, log, stateOf(log.scheduledAt, log, now))
+        }
+        return items.sortedWith(compareBy({ it.time }, { it.medicine.name }))
+    }
+
+    /** Adherence in percent over doses whose outcome is known; null when there were none. */
+    fun adherence(items: List<DoseItem>): Int? {
+        val counted = items.filter {
+            it.state == DoseState.TAKEN || it.state == DoseState.SKIPPED || it.state == DoseState.MISSED
+        }
+        if (counted.isEmpty()) return null
+        return Math.round(counted.count { it.state == DoseState.TAKEN } * 100f / counted.size)
+    }
+}

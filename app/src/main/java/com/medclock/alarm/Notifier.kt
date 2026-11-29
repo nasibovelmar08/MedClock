@@ -1,0 +1,121 @@
+package com.medclock.alarm
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.medclock.R
+import com.medclock.data.DoseLog
+import com.medclock.data.Medicine
+import com.medclock.data.Schedule
+import com.medclock.ui.ReminderActivity
+import com.medclock.util.PhotoStore
+
+object Notifier {
+    /** Uses the ALARM audio stream, so it is heard in silent/vibrate mode and passes "Do not disturb" alarms. */
+    const val CHANNEL_DOSES = "doses_alarm_v1"
+    private const val TEST_ID = 999_999
+
+    fun createChannels(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val channel = NotificationChannel(CHANNEL_DOSES, "Приём лекарств", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Напоминания о том, что пора принять лекарство"
+            setSound(
+                sound,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+            enableLights(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setBypassDnd(true)
+        }
+        nm.createNotificationChannel(channel)
+    }
+
+    fun canPost(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        return NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    }
+
+    private fun reminderPi(ctx: Context, logId: Long): PendingIntent {
+        val intent = Intent(ctx, ReminderActivity::class.java)
+            .putExtra(AlarmScheduler.EXTRA_LOG_ID, logId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        return PendingIntent.getActivity(
+            ctx, logId.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    fun showDose(ctx: Context, log: DoseLog, med: Medicine) {
+        if (!canPost(ctx)) return
+        val details = listOf(med.dose, med.note).filter { it.isNotBlank() }.joinToString(" · ")
+        val time = Schedule.timeText(log.scheduledAt)
+        val open = reminderPi(ctx, log.id)
+        val builder = NotificationCompat.Builder(ctx, CHANNEL_DOSES)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle("Пора принять: ${med.name}")
+            .setContentText(if (details.isBlank()) "Приём в $time" else "$details · $time")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                buildString {
+                    append("Приём в ").append(time)
+                    if (med.dose.isNotBlank()) append("\n").append(med.dose)
+                    if (med.note.isNotBlank()) append("\n").append(med.note)
+                    if (log.renotifyCount > 0) append("\nНапоминание повторно")
+                },
+            ))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setWhen(log.scheduledAt)
+            .setShowWhen(true)
+            .setAutoCancel(false)
+            .setContentIntent(open)
+            .setFullScreenIntent(open, true)
+            .addAction(0, "Принял", AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_TAKE, log.id))
+            .addAction(0, "Отложить ${com.medclock.util.Prefs.SNOOZE_MINUTES} мин", AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SNOOZE, log.id))
+            .addAction(0, "Пропустить", AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SKIP, log.id))
+        PhotoStore.thumbnail(med.photoPath, 192)?.let { builder.setLargeIcon(it) }
+        try {
+            NotificationManagerCompat.from(ctx).notify(log.id.toInt(), builder.build())
+        } catch (_: SecurityException) {
+        }
+    }
+
+    fun cancel(ctx: Context, logId: Long) {
+        NotificationManagerCompat.from(ctx).cancel(logId.toInt())
+    }
+
+    fun showTest(ctx: Context) {
+        if (!canPost(ctx)) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL_DOSES)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle("Проверка напоминаний")
+            .setContentText("Если вы это видите и слышите, напоминания работают.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify(TEST_ID, n)
+        } catch (_: SecurityException) {
+        }
+    }
+}
