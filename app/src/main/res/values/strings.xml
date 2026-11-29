@@ -262,4 +262,11 @@
     <string name="bottom_bar_hint">«Today» is always first. At least two tabs; turned off tabs move to the «⋮» menu.</string>
     <string name="top_buttons">Top buttons</string>
     <string name="top_buttons_hint">Three buttons fit at the top; the rest go to the «⋮» menu. Settings, if turned off, also go to «⋮».</string>
+    <string name="s_reminders">Reminders</string>
+    <string name="menu_summary">Tabs: %1$d · top buttons: %2$d</string>
+    <string name="rem_summary">Every %1$d min, %2$d times</string>
+    <string name="phone_ok">All good</string>
+    <string name="phone_fix">Needs turning on: %d</string>
+    <string name="backup_summary">Save to a file or restore</string>
+    <string name="tips_title">Tips</string>
 </resources>

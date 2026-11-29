@@ -243,4 +243,11 @@
     <string name="bottom_bar_hint">«Bu gün» həmişə birincidir. Ən azı iki bölmə; söndürülənlər «⋮» menyusuna keçir.</string>
     <string name="top_buttons">Yuxarı düymələr</string>
     <string name="top_buttons_hint">Yuxarıda 3 düymə yerləşir, qalanları «⋮» menyusuna keçir. Ayarları söndürsəniz, onlar da «⋮»-də olacaq.</string>
+    <string name="s_reminders">Xatırlatmalar</string>
+    <string name="menu_summary">Bölmələr: %1$d · yuxarı düymələr: %2$d</string>
+    <string name="rem_summary">Hər %1$d dəq, %2$d dəfə</string>
+    <string name="phone_ok">Hər şey qaydasındadır</string>
+    <string name="phone_fix">Aktiv etmək lazımdır: %d</string>
+    <string name="backup_summary">Fayla saxla və ya bərpa et</string>
+    <string name="tips_title">Məsləhətlər</string>
 </resources>

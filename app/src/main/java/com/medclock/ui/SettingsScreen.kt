@@ -1,5 +1,26 @@
 package com.medclock.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.delay
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -89,6 +110,11 @@ fun SettingsScreen(onBack: () -> Unit) {
     var renotify by remember { mutableStateOf(Prefs.renotifyMinutes(ctx)) }
     var repeats by remember { mutableStateOf(Prefs.maxRepeats(ctx)) }
     var checks by remember { mutableStateOf(Reliability.checks(ctx)) }
+    // Only one section is open at a time, as in MyWallet
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    fun toggle(id: String) {
+        open = if (open == id) null else id
+    }
 
     LifecycleResumeEffect(Unit) {
         checks = Reliability.checks(ctx)
@@ -108,66 +134,169 @@ fun SettingsScreen(onBack: () -> Unit) {
         },
     ) { p ->
         Column(
-            Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LanguageSection()
-            ThemeSection()
-            MenuSection()
+            val lang = Lang.saved(ctx)
+            SettingsGroup(
+                icon = Icons.Filled.Language,
+                title = stringResource(R.string.s_language),
+                summary = if (lang.isEmpty()) stringResource(R.string.lang_system) else Lang.nativeName(lang),
+                open = open == "lang",
+                onToggle = { toggle("lang") },
+            ) { LanguageSection() }
 
-            SectionTitle(stringResource(R.string.s_if_not))
-            Text(stringResource(R.string.s_repeat_every), style = MaterialTheme.typography.bodyLarge)
-            Choice(listOf(5, 10, 15), renotify, { stringResource(R.string.min_short, it) }) {
-                renotify = it
-                Prefs.setRenotifyMinutes(ctx, it)
-            }
-            Text(stringResource(R.string.s_repeat_times), style = MaterialTheme.typography.bodyLarge)
-            Choice(listOf(3, 6, 12), repeats, { stringResource(R.string.times_short, it) }) {
-                repeats = it
-                Prefs.setMaxRepeats(ctx, it)
-            }
+            SettingsGroup(
+                icon = Icons.Filled.Palette,
+                title = stringResource(R.string.s_theme),
+                summary = stringResource(themeName(ThemeState.theme)),
+                open = open == "theme",
+                onToggle = { toggle("theme") },
+            ) { ThemeSection() }
 
-            SectionTitle(stringResource(R.string.s_phone_check))
-            Card(Modifier.fillMaxWidth()) {
-                Column {
-                    checks.forEach { c ->
-                        ListItem(
-                            headlineContent = { Text(c.title) },
-                            supportingContent = { Text(c.description) },
-                            leadingContent = {
-                                if (c.ok) {
-                                    Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.on), tint = StatusColors.taken)
-                                } else {
-                                    Icon(
-                                        Icons.Filled.Warning,
-                                        contentDescription = stringResource(R.string.off),
-                                        tint = if (c.required) StatusColors.missed else StatusColors.partial,
-                                    )
-                                }
-                            },
-                            trailingContent = {
-                                if (!c.ok) TextButton(onClick = { c.fix(ctx) }) { Text(stringResource(R.string.enable)) }
-                            },
-                        )
-                    }
+            val layout = MenuState.layout()
+            SettingsGroup(
+                icon = Icons.Filled.Menu,
+                title = stringResource(R.string.s_menu),
+                summary = stringResource(R.string.menu_summary, layout.tabs.size, layout.icons.size),
+                open = open == "menu",
+                onToggle = { toggle("menu") },
+            ) { MenuSection() }
+
+            SettingsGroup(
+                icon = Icons.Filled.Notifications,
+                title = stringResource(R.string.s_reminders),
+                summary = stringResource(R.string.rem_summary, renotify, repeats),
+                open = open == "reminders",
+                onToggle = { toggle("reminders") },
+            ) {
+                Text(stringResource(R.string.s_if_not), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.s_repeat_every), style = MaterialTheme.typography.bodyLarge)
+                Choice(listOf(5, 10, 15), renotify, { stringResource(R.string.min_short, it) }) {
+                    renotify = it
+                    Prefs.setRenotifyMinutes(ctx, it)
+                }
+                Text(stringResource(R.string.s_repeat_times), style = MaterialTheme.typography.bodyLarge)
+                Choice(listOf(3, 6, 12), repeats, { stringResource(R.string.times_short, it) }) {
+                    repeats = it
+                    Prefs.setMaxRepeats(ctx, it)
                 }
             }
 
-            Button(
-                onClick = {
-                    AlarmScheduler.scheduleTest(ctx.applicationContext)
-                    Toast.makeText(ctx, ctx.getString(R.string.s_test_toast), Toast.LENGTH_LONG).show()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.s_test)) }
-
-            BackupSection()
-
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.s_tip_title), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.s_tip_text), style = MaterialTheme.typography.bodyMedium)
+            val missing = checks.count { it.required && !it.ok }
+            SettingsGroup(
+                icon = Icons.Filled.PhoneAndroid,
+                title = stringResource(R.string.s_phone_check),
+                summary = if (missing == 0) stringResource(R.string.phone_ok) else stringResource(R.string.phone_fix, missing),
+                error = missing > 0,
+                open = open == "phone",
+                onToggle = { toggle("phone") },
+            ) {
+                checks.forEach { c ->
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(c.title) },
+                        supportingContent = { Text(c.description) },
+                        leadingContent = {
+                            if (c.ok) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.on), tint = StatusColors.taken)
+                            } else {
+                                Icon(
+                                    Icons.Filled.Warning,
+                                    contentDescription = stringResource(R.string.off),
+                                    tint = if (c.required) StatusColors.missed else StatusColors.partial,
+                                )
+                            }
+                        },
+                        trailingContent = {
+                            if (!c.ok) TextButton(onClick = { c.fix(ctx) }) { Text(stringResource(R.string.enable)) }
+                        },
+                    )
                 }
+                Button(
+                    onClick = {
+                        AlarmScheduler.scheduleTest(ctx.applicationContext)
+                        Toast.makeText(ctx, ctx.getString(R.string.s_test_toast), Toast.LENGTH_LONG).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.s_test)) }
+            }
+
+            SettingsGroup(
+                icon = Icons.Filled.Backup,
+                title = stringResource(R.string.backup_title),
+                summary = stringResource(R.string.backup_summary),
+                open = open == "backup",
+                onToggle = { toggle("backup") },
+            ) { BackupSection(showTitle = false) }
+
+            SettingsGroup(
+                icon = Icons.Filled.Lightbulb,
+                title = stringResource(R.string.tips_title),
+                summary = "Xiaomi, Huawei, Honor, Samsung, Oppo",
+                open = open == "tips",
+                onToggle = { toggle("tips") },
+            ) {
+                Text(stringResource(R.string.s_tip_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.s_tip_text), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+private fun themeName(t: AppTheme): Int = when (t) {
+    AppTheme.MEDICAL -> R.string.theme_medical
+    AppTheme.DYNAMIC -> R.string.theme_dynamic
+    AppTheme.CONTRAST -> R.string.theme_contrast
+    AppTheme.WARM -> R.string.theme_warm
+}
+
+/** A section card: icon, title, one-line summary; tap opens the content below. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SettingsGroup(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    summary: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    error: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val rotation by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    // An opened section scrolls so that its start is visible
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(open) {
+        if (open) {
+            delay(320)
+            bring.bringIntoView()
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bring),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(onClick = onToggle),
+            leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            supportingContent = {
+                Text(
+                    summary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingContent = {
+                Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(rotation))
+            },
+        )
+        AnimatedVisibility(visible = open) {
+            Column(Modifier.fillMaxWidth()) {
+                HorizontalDivider()
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
             }
         }
     }
@@ -187,7 +316,6 @@ private fun SectionTitle(text: String) {
 private fun LanguageSection() {
     val ctx = LocalContext.current
     val current = Lang.saved(ctx)
-    SectionTitle(stringResource(R.string.s_language))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         (listOf("") + Lang.SUPPORTED).forEach { lang ->
             FilterChip(
@@ -211,7 +339,6 @@ private fun LanguageSection() {
 private fun ThemeSection() {
     val ctx = LocalContext.current
     val dark = isSystemInDarkTheme()
-    SectionTitle(stringResource(R.string.s_theme))
     val themes = AppTheme.entries
     themes.chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -372,7 +499,6 @@ fun BackupSection(showTitle: Boolean = true) {
 @Composable
 private fun MenuSection() {
     val ctx = LocalContext.current
-    SectionTitle(stringResource(R.string.s_menu))
 
     Text(stringResource(R.string.bottom_bar), style = MaterialTheme.typography.titleSmall)
     Text(
