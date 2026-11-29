@@ -175,6 +175,6 @@ object Stock {
         val s = m.stock ?: return null
         val days = daysLeft(m)
         return ctx.getString(com.medclock.R.string.stock_left, format(s), unit(ctx, m.form)) +
-            (days?.let { ctx.getString(com.medclock.R.string.stock_days, it) } ?: "")
+            (days?.let { " · " + ctx.getString(com.medclock.R.string.stock_days, it) } ?: "")
     }
 }

@@ -38,7 +38,7 @@
     <string name="course_finished">Kurs bitib</string>
 
     <string name="stock_left">Qalıb: %1$s %2$s</string>
-    <string name="stock_days"> · təxminən %d günlük</string>
+    <string name="stock_days">təxminən %d günlük</string>
     <string name="unit_pcs">əd.</string>
     <string name="unit_drops">damcı</string>
     <string name="unit_ml">ml</string>
