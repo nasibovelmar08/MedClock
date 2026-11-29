@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.medclock.App
+import com.medclock.R
 import com.medclock.alarm.DoseActions
 import com.medclock.data.DoseLog
 import com.medclock.data.Medicine
@@ -103,7 +104,7 @@ object Backup {
             put("medicines", JSONArray().apply { meds.forEach { put(medToJson(it)) } })
             put("logs", JSONArray().apply { logs.forEach { put(logToJson(it)) } })
         }
-        val out = ctx.contentResolver.openOutputStream(uri) ?: error("Не удалось открыть файл")
+        val out = ctx.contentResolver.openOutputStream(uri) ?: error(Lang.wrap(ctx).getString(R.string.err_open_file))
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(JSON_NAME))
             zip.write(root.toString().toByteArray(Charsets.UTF_8))
@@ -121,7 +122,7 @@ object Backup {
     suspend fun import(ctx: Context, uri: Uri): Result {
         val photoDir = File(ctx.filesDir, "photos").apply { mkdirs() }
         var json: String? = null
-        val input = ctx.contentResolver.openInputStream(uri) ?: error("Не удалось открыть файл")
+        val input = ctx.contentResolver.openInputStream(uri) ?: error(Lang.wrap(ctx).getString(R.string.err_open_file))
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -140,8 +141,8 @@ object Backup {
                 zip.closeEntry()
             }
         }
-        val root = JSONObject(json ?: error("В файле нет данных MedClock"))
-        if (root.optString("app") != "MedClock") error("Это не резервная копия MedClock")
+        val root = JSONObject(json ?: error(Lang.wrap(ctx).getString(R.string.err_no_data)))
+        if (root.optString("app") != "MedClock") error(Lang.wrap(ctx).getString(R.string.err_not_backup))
         val medsJson = root.getJSONArray("medicines")
         val logsJson = root.getJSONArray("logs")
         val meds = (0 until medsJson.length()).map { medFromJson(medsJson.getJSONObject(it), photoDir) }

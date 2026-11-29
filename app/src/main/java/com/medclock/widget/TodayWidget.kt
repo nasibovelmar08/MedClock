@@ -38,7 +38,8 @@ object WidgetUpdater {
         App.instance.scope.launch { runCatching { update(ctx.applicationContext) } }
     }
 
-    suspend fun update(ctx: Context) {
+    suspend fun update(base: Context) {
+        val ctx = com.medclock.util.Lang.wrap(base)
         val manager = AppWidgetManager.getInstance(ctx)
         val ids = manager.getAppWidgetIds(ComponentName(ctx, TodayWidget::class.java))
         if (ids.isEmpty()) return
@@ -59,28 +60,28 @@ object WidgetUpdater {
         val name: String
         when {
             next != null -> {
-                label = if (next.state == DoseState.DUE) "Пора принять" else "Следующий приём"
+                label = ctx.getString(if (next.state == DoseState.DUE) R.string.state_due else R.string.w_next)
                 time = Schedule.timeText(next.time)
                 name = listOf(next.medicine.name, next.medicine.dose).filter { it.isNotBlank() }.joinToString(" · ")
             }
             meds.none { it.archivedAt == null } -> {
                 label = "MedClock"
                 time = "—"
-                name = "Добавьте лекарство"
+                name = ctx.getString(R.string.w_add)
             }
             else -> {
                 val later = meds.filter { it.archivedAt == null }
                     .mapNotNull { m -> Schedule.nextAfter(m, now)?.let { m to it } }
                     .minByOrNull { it.second }
-                label = "На сегодня всё"
+                label = ctx.getString(R.string.w_done)
                 if (later != null) {
                     val date = Schedule.toDate(later.second)
                     time = Schedule.timeText(later.second)
-                    name = (if (date == today.plusDays(1)) "Завтра: " else "${date.dayOfMonth}.${"%02d".format(date.monthValue)}: ") +
-                        later.first.name
+                    name = if (date == today.plusDays(1)) ctx.getString(R.string.w_tomorrow, later.first.name)
+                    else "${date.dayOfMonth}.${"%02d".format(date.monthValue)}: ${later.first.name}"
                 } else {
                     time = "✓"
-                    name = "Приёмов больше нет"
+                    name = ctx.getString(R.string.w_no_more)
                 }
             }
         }
@@ -91,7 +92,7 @@ object WidgetUpdater {
             setTextViewText(R.id.widget_name, name)
             setTextViewText(
                 R.id.widget_progress,
-                if (items.isEmpty()) "Сегодня приёмов нет" else "Принято $taken из ${items.size}",
+                if (items.isEmpty()) ctx.getString(R.string.today_empty_day) else ctx.getString(R.string.progress, taken, items.size),
             )
             val open = PendingIntent.getActivity(
                 ctx, 2, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

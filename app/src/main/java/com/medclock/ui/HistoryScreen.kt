@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.medclock.App
+import com.medclock.R
+import androidx.compose.ui.res.stringResource
 import com.medclock.data.DoseItem
 import com.medclock.data.DoseState
 import com.medclock.data.Doses
@@ -54,9 +56,9 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val RU = Locale("ru")
-private val monthTitle = DateTimeFormatter.ofPattern("LLLL yyyy", RU)
-private val dayFull = DateTimeFormatter.ofPattern("d MMMM, EEEE", RU)
+
+
+
 
 @Composable
 fun HistoryScreen() {
@@ -84,6 +86,7 @@ fun HistoryScreen() {
     val selectedItems = remember(meds, logs, selected, now) { itemsFor(selected) }
 
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val loc = com.medclock.util.Lang.locale(ctx)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var reportDialog by remember { mutableStateOf(false) }
     var making by remember { mutableStateOf(false) }
@@ -91,10 +94,10 @@ fun HistoryScreen() {
     if (reportDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { reportDialog = false },
-            title = { Text("PDF-отчёт для врача") },
+            title = { Text(stringResource(R.string.pdf_title)) },
             text = {
                 Column {
-                    Text("За какой период?")
+                    Text(stringResource(R.string.pdf_period))
                     listOf(7, 30, 90).forEach { d ->
                         androidx.compose.material3.TextButton(onClick = {
                             reportDialog = false
@@ -105,24 +108,24 @@ fun HistoryScreen() {
                                 }.getOrNull()
                                 making = false
                                 if (file != null) com.medclock.util.ReportPdf.share(ctx, file)
-                                else android.widget.Toast.makeText(ctx, "Не удалось создать отчёт", android.widget.Toast.LENGTH_SHORT).show()
+                                else android.widget.Toast.makeText(ctx, ctx.getString(R.string.pdf_failed), android.widget.Toast.LENGTH_SHORT).show()
                             }
-                        }) { Text("$d дней") }
+                        }) { Text(stringResource(R.string.pdf_days, d)) }
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { reportDialog = false }) { Text("Отмена") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { reportDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("История") },
+                title = { Text(stringResource(R.string.tab_history)) },
                 actions = {
                     androidx.compose.material3.TextButton(onClick = { reportDialog = true }, enabled = !making) {
-                        Text(if (making) "Создаю…" else "PDF для врача")
+                        Text(stringResource(if (making) R.string.pdf_making else R.string.pdf_button))
                     }
                 },
             )
@@ -135,8 +138,8 @@ fun HistoryScreen() {
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatCard("За 7 дней", week, Modifier.weight(1f))
-                    StatCard("За 30 дней", thirty, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_7), week, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_30), thirty, Modifier.weight(1f))
                 }
             }
             item {
@@ -144,10 +147,10 @@ fun HistoryScreen() {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { month = month.minusMonths(1) }) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Предыдущий месяц")
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.prev_month))
                             }
                             Text(
-                                month.format(monthTitle).replaceFirstChar { it.titlecase(RU) },
+                                month.format(DateTimeFormatter.ofPattern("LLLL yyyy", loc)).replaceFirstChar { it.titlecase(loc) },
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.weight(1f),
@@ -156,13 +159,13 @@ fun HistoryScreen() {
                                 onClick = { month = month.plusMonths(1) },
                                 enabled = month < YearMonth.from(today),
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Следующий месяц")
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_month))
                             }
                         }
                         Row(Modifier.fillMaxWidth()) {
                             (0..6).forEach { i ->
                                 Text(
-                                    Schedule.dayName(i),
+                                    Schedule.dayName(ctx, i),
                                     modifier = Modifier.weight(1f),
                                     textAlign = TextAlign.Center,
                                     style = MaterialTheme.typography.labelMedium,
@@ -199,7 +202,7 @@ fun HistoryScreen() {
             }
             item {
                 Text(
-                    selected.format(dayFull).replaceFirstChar { it.titlecase(RU) },
+                    selected.format(DateTimeFormatter.ofPattern("d MMMM, EEEE", loc)).replaceFirstChar { it.titlecase(loc) },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -207,7 +210,7 @@ fun HistoryScreen() {
             if (selectedItems.isEmpty()) {
                 item {
                     Text(
-                        if (selected.isAfter(today)) "Этот день ещё не наступил." else "В этот день приёмов не было.",
+                        stringResource(if (selected.isAfter(today)) R.string.day_future else R.string.day_none),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -219,6 +222,7 @@ fun HistoryScreen() {
     }
 }
 
+@Composable
 private fun dayColor(items: List<DoseItem>): Color? {
     val pct = Doses.adherence(items) ?: return null
     return when {
@@ -261,9 +265,9 @@ private fun Legend() {
         Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
-        LegendDot(StatusColors.taken, "все")
-        LegendDot(StatusColors.partial, "частично")
-        LegendDot(StatusColors.missed, "пропуски")
+        LegendDot(StatusColors.taken, stringResource(R.string.legend_all))
+        LegendDot(StatusColors.partial, stringResource(R.string.legend_part))
+        LegendDot(StatusColors.missed, stringResource(R.string.legend_missed))
     }
 }
 
@@ -292,7 +296,7 @@ private fun StatCard(title: String, percent: Int?, modifier: Modifier = Modifier
                     else -> StatusColors.missed
                 },
             )
-            Text("приёмов принято", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.stat_caption), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

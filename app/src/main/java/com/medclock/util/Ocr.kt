@@ -7,12 +7,13 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.googlecode.tesseract.android.TessBaseAPI
+import com.medclock.R
 import java.io.File
 import java.time.LocalTime
 
 /** On-device text recognition (Tesseract, Russian + English). Works without internet. */
 object Ocr {
-    private val LANGS = listOf("rus", "eng")
+    private val LANGS = listOf("rus", "aze", "eng")
 
     /** Copies the language models from the APK into app storage once. */
     private fun dataDir(ctx: Context): File {
@@ -54,15 +55,15 @@ object Ocr {
 
     /** Returns recognized text. Throws with a readable message on failure. */
     fun recognize(ctx: Context, uri: Uri): String {
-        val bmp = decode(ctx, uri) ?: error("Не удалось открыть фото")
+        val bmp = decode(ctx, uri) ?: error(Lang.wrap(ctx).getString(R.string.err_photo))
         val dir = try {
             dataDir(ctx)
         } catch (e: Exception) {
-            error("Модель распознавания не найдена в приложении")
+            error(Lang.wrap(ctx).getString(R.string.err_ocr_model))
         }
         val api = TessBaseAPI()
         try {
-            if (!api.init(dir.absolutePath, LANGS.joinToString("+"))) error("Не удалось запустить распознавание")
+            if (!api.init(dir.absolutePath, LANGS.joinToString("+"))) error(Lang.wrap(ctx).getString(R.string.err_ocr_start))
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(bmp)
             return api.getUTF8Text() ?: ""
@@ -86,27 +87,36 @@ data class OcrSuggestion(
 
 object OcrParser {
     private val SKIP = Regex(
-        "(рецепт|дата|врач|пациент|ф\\.?\\s?и\\.?\\s?о|подпись|печать|поликлиник|больниц|адрес|телефон|" +
-            "годен|серия|хранить|производ|состав|инструкц|www|http|штрих|rp\\.?|recipe)",
+        "(рецепт|дата|врач|пациент|ф\.?\s?и\.?\s?о|подпись|печать|поликлиник|больниц|адрес|телефон|" +
+            "годен|серия|хранить|производ|состав|инструкц|www|http|штрих|rp\.?|recipe|" +
+            "resept|tarix|həkim|xəstə|imza|möhür|ünvan|seriya|saxla|tərkib|təlimat|istehsal)",
         RegexOption.IGNORE_CASE,
     )
     private val STRENGTH = Regex(
-        "(\\d+(?:[.,]\\d+)?)\\s?(мг|mg|мкг|mcg|µg|г|g|мл|ml|ме|iu|ед)\\b",
+        "(\d+(?:[.,]\d+)?)\s?(мг|mg|mq|мкг|mcg|mkq|µg|г|g|q|мл|ml|ме|iu|ед|bv)\b",
         RegexOption.IGNORE_CASE,
     )
     private val PER_INTAKE = Regex(
-        "по\\s+(\\d+(?:[.,]\\d+)?|1/2|½|одной|одну|половине|две|два)\\s+(таб\\w*|капс\\w*|кап\\w*|ложк\\w*|мл|пак\\w*|доз\\w*)",
+        "по\s+(\d+(?:[.,]\d+)?|1/2|½|одной|одну|половине|две|два)\s+(таб\w*|капс\w*|кап\w*|ложк\w*|мл|пак\w*|доз\w*)" +
+            "|(\d+(?:[.,]\d+)?|1/2|½|yarım)\s+(tablet\w*|kapsul\w*|damcı\w*|qaşıq\w*)",
         RegexOption.IGNORE_CASE,
     )
     private val TIMES_A_DAY = Regex(
-        "(\\d)\\s*(?:-?\\s*х\\s*)?(?:раз[а]?\\s*(?:в|/)\\s*(?:день|сут\\w*)|р\\s*/\\s*д|р\\.?\\s?в\\s?д)",
+        "(\d)\s*(?:-?\s*х\s*)?(?:раз[а]?\s*(?:в|/)\s*(?:день|сут\w*)|р\s*/\s*д|р\.?\s?в\s?д)" +
+            "|gündə\s*(\d)\s*dəfə|(\d)\s*dəfə\s*gündə|(\d)\s*times?\s*(?:a|per)\s*day",
         RegexOption.IGNORE_CASE,
     )
-    private val EVERY_HOURS = Regex("кажды[ейх]\\s+(\\d+)\\s*час", RegexOption.IGNORE_CASE)
+    private val EVERY_HOURS = Regex(
+        "кажды[ейх]\s+(\d+)\s*час|hər\s+(\d+)\s*saat|every\s+(\d+)\s*h",
+        RegexOption.IGNORE_CASE,
+    )
     private val COURSE = Regex(
-        "(?:в\\s+течени[ие]|курс\\w*)\\s*(\\d+)\\s*(?:дн\\w*|сут\\w*|день)|(\\d+)\\s*(?:дн\\w*|сут\\w*)",
+        "(?:в\s+течени[ие]|курс\w*)\s*(\d+)\s*(?:дн\w*|сут\w*|день)|(\d+)\s*(?:дн\w*|сут\w*|gün\w*|days?)",
         RegexOption.IGNORE_CASE,
     )
+
+    /** First non-empty capture group of a match. */
+    private fun MatchResult.firstGroup(): String? = groupValues.drop(1).firstOrNull { it.isNotEmpty() }
 
     private fun timesFor(n: Int): List<LocalTime>? = when (n) {
         1 -> listOf(LocalTime.of(8, 0))
@@ -119,7 +129,7 @@ object OcrParser {
 
     fun parse(text: String): OcrSuggestion {
         val lines = text.lines()
-            .map { it.replace(Regex("\\s+"), " ").trim(' ', '|', '_', '—', '-', '.', ',') }
+            .map { it.replace(Regex("\s+"), " ").trim(' ', '|', '_', '—', '-', '.', ',') }
             .filter { line -> line.length >= 3 && line.count { it.isLetter() } >= 2 }
         val flat = lines.joinToString(" ")
         val lower = flat.lowercase()
@@ -132,27 +142,27 @@ object OcrParser {
             else -> strength
         }
 
-        val timesADay = TIMES_A_DAY.find(flat)?.groupValues?.get(1)?.toIntOrNull()
+        val timesADay = TIMES_A_DAY.find(flat)?.firstGroup()?.toIntOrNull()
             ?: when {
                 "трижды" in lower -> 3
-                "дважды" in lower -> 2
-                "однократно" in lower || "1 раз" in lower -> 1
+                "дважды" in lower || "twice" in lower -> 2
+                "однократно" in lower || "1 раз" in lower || "once" in lower -> 1
                 else -> null
             }
-        val every = EVERY_HOURS.find(flat)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..24 }
+        val every = EVERY_HOURS.find(flat)?.firstGroup()?.toIntOrNull()?.takeIf { it in 1..24 }
 
+        /** Keys, translated by Texts.ocrNote. */
         val note = when {
-            "после еды" in lower || "после приема пищи" in lower || "после приёма пищи" in lower -> "После еды"
-            "до еды" in lower || "перед едой" in lower -> "До еды"
-            "во время еды" in lower -> "Во время еды"
-            "натощак" in lower -> "Натощак"
-            "перед сном" in lower || "на ночь" in lower -> "Перед сном"
+            "после еды" in lower || "после приема пищи" in lower || "после приёма пищи" in lower ||
+                "yeməkdən sonra" in lower || "after meal" in lower -> "after"
+            "до еды" in lower || "перед едой" in lower || "yeməkdən əvvəl" in lower || "before meal" in lower -> "before"
+            "во время еды" in lower || "yemək zamanı" in lower || "yeməklə" in lower || "with meal" in lower -> "during"
+            "натощак" in lower || "ac qarına" in lower || "empty stomach" in lower -> "empty"
+            "перед сном" in lower || "на ночь" in lower || "yatmazdan əvvəl" in lower || "bedtime" in lower -> "bed"
             else -> null
         }
 
-        val course = COURSE.find(flat)?.let { m ->
-            (m.groupValues[1].ifEmpty { m.groupValues[2] }).toIntOrNull()
-        }?.takeIf { it in 1..365 }
+        val course = COURSE.find(flat)?.firstGroup()?.toIntOrNull()?.takeIf { it in 1..365 }
 
         val name = lines.firstOrNull { line ->
             line.length in 3..40 &&

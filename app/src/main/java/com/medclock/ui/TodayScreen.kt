@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.medclock.App
+import com.medclock.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.heightIn
 import com.medclock.alarm.DoseActions
 import com.medclock.data.DoseItem
 import com.medclock.data.DoseLog
@@ -62,7 +65,7 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dayTitle = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"))
+
 
 @Composable
 fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
@@ -70,6 +73,7 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
     val now by rememberNow()
     val today = Schedule.toDate(now)
+    val loc = com.medclock.util.Lang.locale(ctx)
     val from = Schedule.dayStart(today)
     val to = Schedule.dayStart(today.plusDays(1))
     val medsState by remember { App.db.medicines().observeAll() }.collectAsState(initial = null)
@@ -109,21 +113,21 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Сегодня")
+                        Text(stringResource(R.string.tab_today))
                         Text(
-                            today.format(dayTitle).replaceFirstChar { it.titlecase(Locale("ru")) },
+                            today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", loc)).replaceFirstChar { it.titlecase(loc) },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Настройки") }
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings)) }
                 },
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Добавить лекарство") }
+            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_medicine)) }
         },
     ) { p ->
         LazyColumn(
@@ -139,7 +143,7 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
                 meds.none { it.archivedAt == null } && items.isEmpty() -> item { EmptyState(onAdd) }
                 items.isEmpty() -> item {
                     Text(
-                        "Сегодня приёмов нет.",
+                        stringResource(R.string.today_empty_day),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
@@ -171,12 +175,12 @@ private fun WarningCard(onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Напоминания могут не прийти",
+                    stringResource(R.string.warn_title),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
                 Text(
-                    "Нажмите, чтобы проверить настройки телефона",
+                    stringResource(R.string.warn_text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
@@ -193,13 +197,13 @@ private fun LowStockCard(meds: List<Medicine>) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "Пора купить",
+                stringResource(R.string.low_stock_title),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
             meds.forEach { m ->
                 Text(
-                    "${m.name}: " + (com.medclock.data.Stock.text(m) ?: "").replaceFirstChar { it.lowercase() },
+                    "${m.name}: " + (com.medclock.data.Stock.text(LocalContext.current, m) ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
@@ -215,13 +219,13 @@ private fun EmptyState(onAdd: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Пока нет лекарств", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleLarge)
         Text(
-            "Добавьте лекарство и расписание, и приложение напомнит о каждом приёме.",
+            stringResource(R.string.empty_text),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = onAdd) { Text("Добавить лекарство") }
+        Button(onClick = onAdd) { Text(stringResource(R.string.add_medicine)) }
     }
 }
 
@@ -230,7 +234,7 @@ private fun ProgressCard(items: List<DoseItem>) {
     val taken = items.count { it.state == DoseState.TAKEN }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Принято $taken из ${items.size}", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.progress, taken, items.size), style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(
                 progress = { if (items.isEmpty()) 0f else taken.toFloat() / items.size },
                 modifier = Modifier.fillMaxWidth(),
@@ -243,16 +247,22 @@ private fun ProgressCard(items: List<DoseItem>) {
 fun DoseCard(item: DoseItem, onTake: (() -> Unit)?, onSkip: (() -> Unit)?, onUndo: (() -> Unit)?) {
     val m: Medicine = item.medicine
     val stateColor = StatusColors.of(item.state)
-    Card(Modifier.fillMaxWidth()) {
+    val accent = medAccent(m)
+    val big = isBigUi()
+    val bigButton = if (big) Modifier.heightIn(min = 56.dp) else Modifier
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = if (accent != null) CardDefaults.cardColors(containerColor = accent) else CardDefaults.cardColors(),
+    ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     Schedule.timeText(item.time),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(72.dp),
+                    modifier = Modifier.width(if (big) 88.dp else 72.dp),
                 )
-                MedPhoto(m.photoPath, m.name, 48.dp)
+                MedPhoto(m.photoPath, m.name, if (big) 60.dp else 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(m.name, style = MaterialTheme.typography.titleMedium)
@@ -260,10 +270,10 @@ fun DoseCard(item: DoseItem, onTake: (() -> Unit)?, onSkip: (() -> Unit)?, onUnd
                     if (details.isNotBlank()) {
                         Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    val actionAt = item.log?.actionAt?.takeIf { item.state == DoseState.TAKEN }
                     Text(
-                        StatusColors.label(item.state) + (item.log?.actionAt
-                            ?.takeIf { item.state == DoseState.TAKEN }
-                            ?.let { " в " + Schedule.timeText(it) } ?: ""),
+                        if (actionAt != null) stringResource(R.string.state_taken_at, Schedule.timeText(actionAt))
+                        else StatusColors.label(item.state),
                         style = MaterialTheme.typography.labelLarge,
                         color = stateColor,
                     )
@@ -275,12 +285,12 @@ fun DoseCard(item: DoseItem, onTake: (() -> Unit)?, onSkip: (() -> Unit)?, onUnd
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    OutlinedButton(onClick = onSkip) { Text("Пропустить") }
-                    Button(onClick = onTake) { Text("Принял") }
+                    OutlinedButton(onClick = onSkip, modifier = bigButton) { Text(stringResource(R.string.skip)) }
+                    Button(onClick = onTake, modifier = bigButton) { Text(stringResource(R.string.take)) }
                 }
             } else if (!open && onUndo != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onUndo) { Text("Отменить") }
+                    TextButton(onClick = onUndo) { Text(stringResource(R.string.undo)) }
                 }
             }
         }

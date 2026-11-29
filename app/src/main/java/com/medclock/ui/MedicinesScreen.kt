@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.medclock.App
+import com.medclock.R
+import androidx.compose.ui.res.stringResource
 import com.medclock.data.Medicine
 import com.medclock.data.Schedule
 import java.time.LocalDate
@@ -39,9 +41,9 @@ fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
     val medsState by remember { App.db.medicines().observeActive() }.collectAsState(initial = null)
     val meds = medsState
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Лекарства") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_meds)) }) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Добавить лекарство") }
+            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_medicine)) }
         },
     ) { p ->
         LazyColumn(
@@ -56,8 +58,8 @@ fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Список пуст", style = MaterialTheme.typography.titleLarge)
-                        Button(onClick = onAdd) { Text("Добавить лекарство") }
+                        Text(stringResource(R.string.list_empty), style = MaterialTheme.typography.titleLarge)
+                        Button(onClick = onAdd) { Text(stringResource(R.string.add_medicine)) }
                     }
                 }
             }
@@ -68,23 +70,28 @@ fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
 
 @Composable
 private fun MedicineCard(m: Medicine, onClick: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val accent = medAccent(m)
     val finished = m.endDate != null && m.endDate < LocalDate.now().toEpochDay()
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = if (accent != null) androidx.compose.material3.CardDefaults.cardColors(containerColor = accent) else androidx.compose.material3.CardDefaults.cardColors(),
+    ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MedPhoto(m.photoPath, m.name, 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(m.name, style = MaterialTheme.typography.titleMedium)
-                val details = listOf(m.dose, m.form, m.note).filter { it.isNotBlank() }.joinToString(" · ")
+                val details = listOf(m.dose, com.medclock.util.Texts.form(ctx, m.form), m.note).filter { it.isNotBlank() }.joinToString(" · ")
                 if (details.isNotBlank()) {
                     Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(
-                    if (finished) "Курс завершён" else Schedule.summary(m),
+                    if (finished) stringResource(R.string.course_finished) else Schedule.summary(ctx, m),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (finished) StatusColors.skipped else MaterialTheme.colorScheme.primary,
                 )
-                com.medclock.data.Stock.text(m)?.let { t ->
+                com.medclock.data.Stock.text(ctx, m)?.let { t ->
                     Text(
                         t,
                         style = MaterialTheme.typography.bodySmall,

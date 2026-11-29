@@ -46,6 +46,10 @@ import kotlinx.coroutines.delay
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.medclock.util.Lang.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -53,12 +57,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: Int, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("today", "Сегодня", Icons.Filled.CheckCircle),
-    Tab("meds", "Лекарства", Icons.AutoMirrored.Filled.List),
-    Tab("history", "История", Icons.Filled.DateRange),
+    Tab("today", com.medclock.R.string.tab_today, Icons.Filled.CheckCircle),
+    Tab("meds", com.medclock.R.string.tab_meds, Icons.AutoMirrored.Filled.List),
+    Tab("history", com.medclock.R.string.tab_history, Icons.Filled.DateRange),
 )
 
 @Composable
@@ -83,7 +87,7 @@ fun MainApp() {
                                 }
                             },
                             icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label) },
+                            label = { Text(androidx.compose.ui.res.stringResource(t.label)) },
                         )
                     }
                 }
@@ -120,7 +124,7 @@ fun rememberNow(): State<Long> = produceState(System.currentTimeMillis()) {
 }
 
 @Composable
-fun MedPhoto(path: String?, name: String, size: Dp, modifier: Modifier = Modifier) {
+fun MedPhoto(path: String?, name: String, size: Dp, modifier: Modifier = Modifier, accent: androidx.compose.ui.graphics.Color? = null) {
     val shape = RoundedCornerShape(size / 4)
     if (path != null && File(path).exists()) {
         AsyncImage(
@@ -131,7 +135,7 @@ fun MedPhoto(path: String?, name: String, size: Dp, modifier: Modifier = Modifie
         )
     } else {
         Box(
-            modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.primaryContainer),
+            modifier.size(size).clip(shape).background(accent ?: MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Text(

@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import com.medclock.alarm.AlarmScheduler
 import com.medclock.alarm.Notifier
+import com.medclock.R
 
 /** Checks of the phone settings that decide whether reminders arrive on time. */
 data class Check(
@@ -37,8 +38,8 @@ object Reliability {
         val list = mutableListOf<Check>()
         val nm = ctx.getSystemService(NotificationManager::class.java)
         list += Check(
-            "Уведомления",
-            "Без них напоминания не появятся.",
+            ctx.getString(R.string.chk_notif),
+            ctx.getString(R.string.chk_notif_desc),
             Notifier.canPost(ctx),
             required = true,
         ) {
@@ -46,8 +47,8 @@ object Reliability {
         }
         if (Build.VERSION.SDK_INT >= 31) {
             list += Check(
-                "Точные будильники",
-                "Чтобы напоминание приходило минута в минуту.",
+                ctx.getString(R.string.chk_exact),
+                ctx.getString(R.string.chk_exact_desc),
                 AlarmScheduler.canExact(ctx),
                 required = true,
             ) {
@@ -56,8 +57,8 @@ object Reliability {
         }
         val pm = ctx.getSystemService(PowerManager::class.java)
         list += Check(
-            "Без ограничений батареи",
-            "Иначе система может «усыпить» приложение.",
+            ctx.getString(R.string.chk_battery),
+            ctx.getString(R.string.chk_battery_desc),
             pm.isIgnoringBatteryOptimizations(ctx.packageName),
             required = true,
         ) {
@@ -65,8 +66,8 @@ object Reliability {
         }
         if (Build.VERSION.SDK_INT >= 34) {
             list += Check(
-                "Напоминание на весь экран",
-                "Показывает напоминание поверх экрана блокировки.",
+                ctx.getString(R.string.chk_fullscreen),
+                ctx.getString(R.string.chk_fullscreen_desc),
                 nm.canUseFullScreenIntent(),
                 required = false,
             ) {
@@ -74,8 +75,8 @@ object Reliability {
             }
         }
         list += Check(
-            "Режим «Не беспокоить»",
-            "Необязательно: звук напоминания и так идёт как будильник, этот доступ даёт ему звучать при любом режиме.",
+            ctx.getString(R.string.chk_dnd),
+            ctx.getString(R.string.chk_dnd_desc),
             nm.isNotificationPolicyAccessGranted,
             required = false,
         ) {

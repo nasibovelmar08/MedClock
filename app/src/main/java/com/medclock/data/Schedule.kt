@@ -70,18 +70,20 @@ object Schedule {
     fun timeText(millis: Long): String =
         Instant.ofEpochMilli(millis).atZone(zone).toLocalTime().format(HHMM)
 
-    private val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-    fun dayName(index: Int) = dayNames[index]
+    fun dayName(ctx: android.content.Context, index: Int) = com.medclock.util.Texts.day(ctx, index)
 
-    fun summary(m: Medicine): String {
+    fun summary(ctx: android.content.Context, m: Medicine): String {
         val parts = mutableListOf<String>()
         parts += if (m.scheduleType == Medicine.TYPE_INTERVAL) {
-            "каждые ${m.intervalHours} ч с ${m.intervalStart}"
+            ctx.getString(com.medclock.R.string.sched_every, m.intervalHours, m.intervalStart)
         } else timesOf(m).joinToString(", ") { it.format(HHMM) }
-        parts += if (m.daysMask == Medicine.ALL_DAYS) "каждый день"
-        else (0..6).filter { m.daysMask and (1 shl it) != 0 }.joinToString(", ") { dayNames[it] }
+        parts += if (m.daysMask == Medicine.ALL_DAYS) ctx.getString(com.medclock.R.string.sched_daily)
+        else (0..6).filter { m.daysMask and (1 shl it) != 0 }.joinToString(", ") { dayName(ctx, it) }
         if (m.endDate != null) {
-            parts += "до " + LocalDate.ofEpochDay(m.endDate).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            parts += ctx.getString(
+                com.medclock.R.string.sched_until,
+                LocalDate.ofEpochDay(m.endDate).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
+            )
         }
         return parts.joinToString(" · ")
     }
@@ -147,15 +149,17 @@ object Doses {
 }
 
 object Stock {
-    fun unit(form: String): String = when (form) {
-        "Таблетка", "Капсула", "Укол", "Ингалятор" -> "шт."
-        "Капли" -> "кап."
-        "Сироп" -> "мл"
-        else -> "доз"
-    }
+    fun unit(ctx: android.content.Context, form: String): String = ctx.getString(
+        when (form) {
+            "Таблетка", "Капсула", "Укол", "Ингалятор" -> com.medclock.R.string.unit_pcs
+            "Капли" -> com.medclock.R.string.unit_drops
+            "Сироп" -> com.medclock.R.string.unit_ml
+            else -> com.medclock.R.string.unit_doses
+        },
+    )
 
     fun format(v: Double): String =
-        if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale("ru"), "%.1f", v)
+        if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale.getDefault(), "%.1f", v)
 
     fun isLow(m: Medicine): Boolean = m.stock != null && m.stock <= m.lowStockThreshold
 
@@ -167,9 +171,10 @@ object Stock {
         return (s / perDay).toInt()
     }
 
-    fun text(m: Medicine): String? {
+    fun text(ctx: android.content.Context, m: Medicine): String? {
         val s = m.stock ?: return null
         val days = daysLeft(m)
-        return "Осталось ${format(s)} ${unit(m.form)}" + (days?.let { " · примерно на $it дн." } ?: "")
+        return ctx.getString(com.medclock.R.string.stock_left, format(s), unit(ctx, m.form)) +
+            (days?.let { ctx.getString(com.medclock.R.string.stock_days, it) } ?: "")
     }
 }

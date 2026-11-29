@@ -20,18 +20,20 @@ import com.medclock.data.Medicine
 import com.medclock.data.Schedule
 import com.medclock.ui.ReminderActivity
 import com.medclock.util.PhotoStore
+import com.medclock.util.Lang
 
 object Notifier {
     /** Uses the ALARM audio stream, so it is heard in silent/vibrate mode and passes "Do not disturb" alarms. */
     const val CHANNEL_DOSES = "doses_alarm_v1"
     private const val TEST_ID = 999_999
 
-    fun createChannels(ctx: Context) {
+    fun createChannels(base: Context) {
+        val ctx = Lang.wrap(base)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val channel = NotificationChannel(CHANNEL_DOSES, "Приём лекарств", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Напоминания о том, что пора принять лекарство"
+        val channel = NotificationChannel(CHANNEL_DOSES, ctx.getString(R.string.ch_doses), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = ctx.getString(R.string.ch_doses_desc)
             setSound(
                 sound,
                 AudioAttributes.Builder()
@@ -47,15 +49,16 @@ object Notifier {
         }
         nm.createNotificationChannel(channel)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_STOCK, "Запас лекарств", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Предупреждения, что лекарство заканчивается"
+            NotificationChannel(CHANNEL_STOCK, ctx.getString(R.string.ch_stock), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = ctx.getString(R.string.ch_stock_desc)
             },
         )
     }
 
     const val CHANNEL_STOCK = "stock_v1"
 
-    fun showLowStock(ctx: Context, med: Medicine) {
+    fun showLowStock(base: Context, med: Medicine) {
+        val ctx = Lang.wrap(base)
         if (!canPost(ctx)) return
         val open = PendingIntent.getActivity(
             ctx, 1, Intent(ctx, com.medclock.ui.MainActivity::class.java),
@@ -63,8 +66,8 @@ object Notifier {
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL_STOCK)
             .setSmallIcon(R.drawable.ic_stat_pill)
-            .setContentTitle("Заканчивается: ${med.name}")
-            .setContentText((com.medclock.data.Stock.text(med) ?: "") + ". Пора купить ещё.")
+            .setContentTitle(ctx.getString(R.string.n_low_title, med.name))
+            .setContentText(ctx.getString(R.string.n_low_text, com.medclock.data.Stock.text(ctx, med) ?: ""))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -90,21 +93,22 @@ object Notifier {
         )
     }
 
-    fun showDose(ctx: Context, log: DoseLog, med: Medicine) {
+    fun showDose(base: Context, log: DoseLog, med: Medicine) {
+        val ctx = Lang.wrap(base)
         if (!canPost(ctx)) return
         val details = listOf(med.dose, med.note).filter { it.isNotBlank() }.joinToString(" · ")
         val time = Schedule.timeText(log.scheduledAt)
         val open = reminderPi(ctx, log.id)
         val builder = NotificationCompat.Builder(ctx, CHANNEL_DOSES)
             .setSmallIcon(R.drawable.ic_stat_pill)
-            .setContentTitle("Пора принять: ${med.name}")
-            .setContentText(if (details.isBlank()) "Приём в $time" else "$details · $time")
+            .setContentTitle(ctx.getString(R.string.n_title, med.name))
+            .setContentText(if (details.isBlank()) ctx.getString(R.string.n_at, time) else "$details · $time")
             .setStyle(NotificationCompat.BigTextStyle().bigText(
                 buildString {
-                    append("Приём в ").append(time)
+                    append(ctx.getString(R.string.n_at, time))
                     if (med.dose.isNotBlank()) append("\n").append(med.dose)
                     if (med.note.isNotBlank()) append("\n").append(med.note)
-                    if (log.renotifyCount > 0) append("\nНапоминание повторно")
+                    if (log.renotifyCount > 0) append("\n").append(ctx.getString(R.string.n_repeat))
                 },
             ))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -115,9 +119,9 @@ object Notifier {
             .setAutoCancel(false)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
-            .addAction(0, "Принял", AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_TAKE, log.id))
-            .addAction(0, "Отложить ${com.medclock.util.Prefs.SNOOZE_MINUTES} мин", AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SNOOZE, log.id))
-            .addAction(0, "Пропустить", AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SKIP, log.id))
+            .addAction(0, ctx.getString(R.string.take), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_TAKE, log.id))
+            .addAction(0, ctx.getString(R.string.snooze_min, com.medclock.util.Prefs.SNOOZE_MINUTES), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SNOOZE, log.id))
+            .addAction(0, ctx.getString(R.string.skip), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SKIP, log.id))
         PhotoStore.thumbnail(med.photoPath, 192)?.let { builder.setLargeIcon(it) }
         try {
             NotificationManagerCompat.from(ctx).notify(log.id.toInt(), builder.build())
@@ -129,12 +133,13 @@ object Notifier {
         NotificationManagerCompat.from(ctx).cancel(logId.toInt())
     }
 
-    fun showTest(ctx: Context) {
+    fun showTest(base: Context) {
+        val ctx = Lang.wrap(base)
         if (!canPost(ctx)) return
         val n = NotificationCompat.Builder(ctx, CHANNEL_DOSES)
             .setSmallIcon(R.drawable.ic_stat_pill)
-            .setContentTitle("Проверка напоминаний")
-            .setContentText("Если вы это видите и слышите, напоминания работают.")
+            .setContentTitle(ctx.getString(R.string.n_test_title))
+            .setContentText(ctx.getString(R.string.n_test_text))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)

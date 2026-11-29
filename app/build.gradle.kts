@@ -13,8 +13,8 @@ android {
         applicationId = "com.medclock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 103
-        versionName = "1.0.3"
+        versionCode = 104
+        versionName = "1.0.4"
     }
 
     // One shared debug key, so every APK built on GitHub installs over the previous one

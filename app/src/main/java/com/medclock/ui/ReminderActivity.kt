@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.medclock.App
+import com.medclock.R
+import androidx.compose.ui.res.stringResource
 import com.medclock.alarm.AlarmScheduler
 import com.medclock.alarm.DoseActions
 import com.medclock.data.DoseLog
@@ -48,6 +50,10 @@ import kotlinx.coroutines.withContext
 
 /** Full screen reminder, shown over the lock screen. */
 class ReminderActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.medclock.util.Lang.wrap(newBase))
+    }
+
     private var logId by mutableLongStateOf(-1L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,7 +108,7 @@ private fun ReminderContent(logId: Long, onDone: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Пора принять лекарство", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.time_to_take_medicine), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Text(Schedule.timeText(log.scheduledAt), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
             MedPhoto(med.photoPath, med.name, 160.dp)
@@ -116,13 +122,13 @@ private fun ReminderContent(logId: Long, onDone: () -> Unit) {
             Button(
                 onClick = { act { DoseActions.setStatus(ctx, log.id, DoseLog.TAKEN) } },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("Принял", style = MaterialTheme.typography.titleMedium) }
+            ) { Text(stringResource(R.string.take), style = MaterialTheme.typography.titleMedium) }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { act { DoseActions.snooze(ctx, log.id) } },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Отложить ${Prefs.SNOOZE_MINUTES} мин") }
-            TextButton(onClick = { act { DoseActions.setStatus(ctx, log.id, DoseLog.SKIPPED) } }) { Text("Пропустить") }
+            ) { Text(stringResource(R.string.snooze_min, Prefs.SNOOZE_MINUTES)) }
+            TextButton(onClick = { act { DoseActions.setStatus(ctx, log.id, DoseLog.SKIPPED) } }) { Text(stringResource(R.string.skip)) }
         }
     }
 }

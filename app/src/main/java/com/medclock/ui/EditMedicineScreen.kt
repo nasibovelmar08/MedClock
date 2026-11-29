@@ -62,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.medclock.App
+import com.medclock.R
+import androidx.compose.ui.res.stringResource
 import com.medclock.alarm.AlarmScheduler
 import com.medclock.alarm.DoseActions
 import com.medclock.data.Medicine
@@ -86,8 +88,8 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private val FORMS = listOf("Таблетка", "Капсула", "Капли", "Сироп", "Укол", "Мазь", "Ингалятор", "Другое")
-private val NOTES = listOf("До еды", "После еды", "Во время еды", "Натощак", "Перед сном", "Запить водой")
+private val FORMS = com.medclock.util.Texts.FORM_KEYS
+private val NOTES = com.medclock.util.Texts.NOTE_RES
 private val INTERVALS = listOf(2, 3, 4, 6, 8, 12)
 private val COURSE_DAYS = listOf(5, 7, 10, 14, 30)
 private val DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
@@ -164,10 +166,10 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
             }
             ocrBusy = false
             result.onSuccess { s ->
-                if (s.lines.isEmpty()) Toast.makeText(ctx, "Текст не найден. Попробуйте снять ближе и при хорошем свете.", Toast.LENGTH_LONG).show()
+                if (s.lines.isEmpty()) Toast.makeText(ctx, ctx.getString(R.string.ocr_nothing), Toast.LENGTH_LONG).show()
                 else ocrResult = s
             }.onFailure { e ->
-                Toast.makeText(ctx, e.message ?: "Не удалось распознать текст", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, e.message ?: ctx.getString(R.string.ocr_failed), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -182,7 +184,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     fun applyOcr(s: OcrSuggestion, use: Set<String>) {
         if ("name" in use && s.name != null) name = s.name
         if ("dose" in use && s.dose != null) dose = s.dose
-        if ("note" in use && s.note != null) note = s.note
+        if ("note" in use && s.note != null) note = com.medclock.util.Texts.ocrNote(ctx, s.note)
         if ("times" in use && s.times != null) {
             type = Medicine.TYPE_TIMES
             times = Schedule.formatTimes(s.times)
@@ -205,13 +207,13 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
         val perDose = parseNum(perDoseText)
         val threshold = parseNum(thresholdText)
         val error = when {
-            name.isBlank() -> "Введите название"
-            trackStock && (stockValue == null || stockValue < 0) -> "Укажите, сколько лекарства осталось"
-            trackStock && (perDose == null || perDose <= 0) -> "Укажите, сколько списывать за приём"
-            trackStock && (threshold == null || threshold < 0) -> "Укажите, когда предупредить"
-            type == Medicine.TYPE_TIMES && timeList.isEmpty() -> "Добавьте хотя бы одно время приёма"
-            daysMask == 0 -> "Выберите хотя бы один день недели"
-            hasEnd && endDate < startDate -> "Дата окончания раньше даты начала"
+            name.isBlank() -> ctx.getString(R.string.err_name)
+            trackStock && (stockValue == null || stockValue < 0) -> ctx.getString(R.string.err_stock)
+            trackStock && (perDose == null || perDose <= 0) -> ctx.getString(R.string.err_per_dose)
+            trackStock && (threshold == null || threshold < 0) -> ctx.getString(R.string.err_threshold)
+            type == Medicine.TYPE_TIMES && timeList.isEmpty() -> ctx.getString(R.string.err_times)
+            daysMask == 0 -> ctx.getString(R.string.err_days)
+            hasEnd && endDate < startDate -> ctx.getString(R.string.err_dates)
             else -> null
         }
         if (error != null) {
@@ -254,13 +256,13 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isNew) "Новое лекарство" else "Изменить") },
+                title = { Text(stringResource(R.string.if (isNew) R.string.edit_new else R.string.edit_edit)) },
                 navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад") }
+                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
                 },
                 actions = {
                     if (!isNew) IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Удалить")
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                     }
                 },
             )
@@ -271,64 +273,67 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OutlinedButton(onClick = { ocrChooser = true }, enabled = !ocrBusy, modifier = Modifier.fillMaxWidth()) {
-                Text("Заполнить по фото рецепта или упаковки")
+                Text(stringResource(R.string.ocr_button))
             }
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
-                label = { Text("Название") },
+                label = { Text(stringResource(R.string.f_name)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = dose, onValueChange = { dose = it },
-                label = { Text("Доза") },
-                placeholder = { Text("например, 1 таблетка или 500 мг") },
+                label = { Text(stringResource(R.string.f_dose)) },
+                placeholder = { Text(stringResource(R.string.f_dose_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Section("Форма")
+            Section(stringResource(R.string.sec_form))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FORMS.forEach { f -> FilterChip(selected = form == f, onClick = { form = f }, label = { Text(f) }) }
+                FORMS.forEach { f -> FilterChip(selected = form == f, onClick = { form = f }, label = { Text(com.medclock.util.Texts.form(ctx, f)) }) }
             }
 
             OutlinedTextField(
                 value = note, onValueChange = { note = it },
-                label = { Text("Примечание") },
-                placeholder = { Text("например, после еды") },
+                label = { Text(stringResource(R.string.f_note)) },
+                placeholder = { Text(stringResource(R.string.f_note_hint)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NOTES.forEach { n -> SuggestionChip(onClick = { note = n }, label = { Text(n) }) }
+                NOTES.forEach { n ->
+                    val t = stringResource(n)
+                    SuggestionChip(onClick = { note = t }, label = { Text(t) })
+                }
             }
 
-            Section("Фото упаковки")
+            Section(stringResource(R.string.sec_photo))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MedPhoto(photoPath, name, 96.dp)
                 Spacer(Modifier.width(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = {
                         pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text("Из галереи") }
-                    OutlinedButton(onClick = { takePhoto.launch(PhotoStore.newCameraUri(ctx)) }) { Text("Сфотографировать") }
-                    if (photoPath != null) TextButton(onClick = { photoPath = null }) { Text("Убрать фото") }
+                    }) { Text(stringResource(R.string.from_gallery)) }
+                    OutlinedButton(onClick = { takePhoto.launch(PhotoStore.newCameraUri(ctx)) }) { Text(stringResource(R.string.take_photo)) }
+                    if (photoPath != null) TextButton(onClick = { photoPath = null }) { Text(stringResource(R.string.remove_photo)) }
                 }
             }
 
             HorizontalDivider()
-            Section("Когда принимать")
+            Section(stringResource(R.string.sec_when))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = type == Medicine.TYPE_TIMES,
                     onClick = { type = Medicine.TYPE_TIMES },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text("В нужное время") }
+                ) { Text(stringResource(R.string.mode_times)) }
                 SegmentedButton(
                     selected = type == Medicine.TYPE_INTERVAL,
                     onClick = { type = Medicine.TYPE_INTERVAL },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text("Каждые N часов") }
+                ) { Text(stringResource(R.string.mode_interval)) }
             }
 
             if (type == Medicine.TYPE_TIMES) {
@@ -339,36 +344,36 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                             selected = false,
                             onClick = { times = Schedule.formatTimes(list - t) },
                             label = { Text(t.format(Schedule.HHMM)) },
-                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Убрать", modifier = Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp)) },
                         )
                     }
                     AssistChip(
                         onClick = { timeDialog = "add" },
-                        label = { Text("Добавить время") },
+                        label = { Text(stringResource(R.string.add_time)) },
                         leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
             } else {
-                Text("Интервал", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.interval), style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     INTERVALS.forEach { h ->
-                        FilterChip(selected = intervalHours == h, onClick = { intervalHours = h }, label = { Text("$h ч") })
+                        FilterChip(selected = intervalHours == h, onClick = { intervalHours = h }, label = { Text(stringResource(R.string.hours_short, h)) })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Первый приём в ", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.first_dose_at) + " ", style = MaterialTheme.typography.bodyLarge)
                     OutlinedButton(onClick = { timeDialog = "interval" }) { Text(intervalStart) }
                 }
                 val start = Schedule.parseTime(intervalStart) ?: LocalTime.of(8, 0)
                 Text(
-                    "Приёмы: " + Schedule.intervalTimes(start, intervalHours).joinToString(", ") { it.format(Schedule.HHMM) },
+                    stringResource(R.string.doses_list, Schedule.intervalTimes(start, intervalHours).joinToString(", ") { it.format(Schedule.HHMM) }),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Каждый день", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.every_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(
                     checked = daysMask == Medicine.ALL_DAYS,
                     onCheckedChange = { daysMask = if (it) Medicine.ALL_DAYS else 0b0011111 },
@@ -381,25 +386,25 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                         FilterChip(
                             selected = daysMask and bit != 0,
                             onClick = { daysMask = daysMask xor bit },
-                            label = { Text(Schedule.dayName(i)) },
+                            label = { Text(Schedule.dayName(ctx, i)) },
                         )
                     }
                 }
             }
 
             HorizontalDivider()
-            Section("Курс")
+            Section(stringResource(R.string.sec_course))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Начало", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.course_start), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 OutlinedButton(onClick = { dateDialog = "start" }) { Text(LocalDate.ofEpochDay(startDate).format(DATE)) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Есть дата окончания", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.has_end), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = hasEnd, onCheckedChange = { hasEnd = it })
             }
             if (hasEnd) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Последний день", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.last_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     OutlinedButton(onClick = { dateDialog = "end" }) { Text(LocalDate.ofEpochDay(endDate).format(DATE)) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -407,19 +412,19 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                         FilterChip(
                             selected = endDate - startDate + 1 == d.toLong(),
                             onClick = { endDate = startDate + d - 1 },
-                            label = { Text("$d дн.") },
+                            label = { Text(stringResource(R.string.days_short, d)) },
                         )
                     }
                 }
             }
 
             HorizontalDivider()
-            Section("Запас")
+            Section(stringResource(R.string.sec_stock))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Считать, сколько осталось", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.track_stock), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "При отметке «Принял» запас уменьшается, а когда остаётся мало, приходит напоминание купить ещё.",
+                        stringResource(R.string.track_stock_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -427,10 +432,10 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                 Switch(checked = trackStock, onCheckedChange = { trackStock = it })
             }
             if (trackStock) {
-                val unit = Stock.unit(form)
+                val unit = Stock.unit(ctx, form)
                 OutlinedTextField(
                     value = stockText, onValueChange = { stockText = it },
-                    label = { Text("Сейчас в наличии, $unit") },
+                    label = { Text(stringResource(R.string.stock_now, unit)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -438,14 +443,14 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = perDoseText, onValueChange = { perDoseText = it },
-                        label = { Text("За один приём") },
+                        label = { Text(stringResource(R.string.per_dose)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = thresholdText, onValueChange = { thresholdText = it },
-                        label = { Text("Предупредить при") },
+                        label = { Text(stringResource(R.string.warn_at)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -455,7 +460,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
 
             Spacer(Modifier.size(8.dp))
             Button(onClick = { save() }, enabled = loaded && !saving, modifier = Modifier.fillMaxWidth()) {
-                Text("Сохранить")
+                Text(stringResource(R.string.save))
             }
         }
     }
@@ -463,24 +468,21 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     if (ocrChooser) {
         AlertDialog(
             onDismissRequest = { ocrChooser = false },
-            title = { Text("Распознать рецепт или упаковку") },
+            title = { Text(stringResource(R.string.ocr_title)) },
             text = {
-                Text(
-                    "Сфотографируйте печатный текст ровно и при хорошем свете. Приложение найдёт название, дозу, " +
-                        "сколько раз в день принимать и примечания. Всё работает на телефоне, без интернета.",
-                )
+                Text(stringResource(R.string.ocr_text))
             },
             confirmButton = {
                 TextButton(onClick = {
                     ocrChooser = false
                     ocrTake.launch(PhotoStore.newCameraUri(ctx, "ocr.jpg"))
-                }) { Text("Сфотографировать") }
+                }) { Text(stringResource(R.string.take_photo)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     ocrChooser = false
                     ocrPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { Text("Из галереи") }
+                }) { Text(stringResource(R.string.from_gallery)) }
             },
         )
     }
@@ -489,12 +491,12 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
         AlertDialog(
             onDismissRequest = {},
             confirmButton = {},
-            title = { Text("Распознаю текст…") },
+            title = { Text(stringResource(R.string.ocr_busy)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(28.dp))
                     Spacer(Modifier.width(16.dp))
-                    Text("Это может занять до минуты.")
+                    Text(stringResource(R.string.ocr_busy_text))
                 }
             },
         )
@@ -539,8 +541,8 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Удалить «$name»?") },
-            text = { Text("Напоминания прекратятся. История приёмов сохранится.") },
+            title = { Text(stringResource(R.string.delete_title, name)) },
+            text = { Text(stringResource(R.string.delete_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -548,9 +550,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                         withContext(Dispatchers.IO) { DoseActions.archiveMedicine(ctx.applicationContext, id) }
                         onDone()
                     }
-                }) { Text("Удалить") }
+                }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -565,8 +567,8 @@ fun TimePickDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) { Text("ОК") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         text = { TimePicker(state = state) },
     )
 }
@@ -582,9 +584,9 @@ fun DatePickDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate
             TextButton(onClick = {
                 val ms = state.selectedDateMillis
                 if (ms != null) onPick(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()) else onDismiss()
-            }) { Text("ОК") }
+            }) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     ) {
         DatePicker(state = state)
     }
@@ -597,26 +599,27 @@ private fun OcrResultDialog(
     onApply: (Set<String>) -> Unit,
     onLine: (field: String, line: String) -> Unit,
 ) {
+    val ctx = LocalContext.current
     val found = buildList {
-        s.name?.let { add("name" to "Название: $it") }
-        s.dose?.let { add("dose" to "Доза: $it") }
-        s.times?.let { t -> add("times" to "Время: " + t.joinToString(", ") { it.format(Schedule.HHMM) }) }
-        s.intervalHours?.let { add("interval" to "Каждые $it ч") }
-        s.note?.let { add("note" to "Примечание: $it") }
-        s.courseDays?.let { add("course" to "Курс: $it дн.") }
+        s.name?.let { add("name" to ctx.getString(R.string.ocr_r_name, it)) }
+        s.dose?.let { add("dose" to ctx.getString(R.string.ocr_r_dose, it)) }
+        s.times?.let { t -> add("times" to ctx.getString(R.string.ocr_r_times, t.joinToString(", ") { it.format(Schedule.HHMM) })) }
+        s.intervalHours?.let { add("interval" to ctx.getString(R.string.ocr_r_interval, it)) }
+        s.note?.let { add("note" to ctx.getString(R.string.ocr_r_note, com.medclock.util.Texts.ocrNote(ctx, it))) }
+        s.courseDays?.let { add("course" to ctx.getString(R.string.ocr_r_course, it)) }
     }
     var checked by remember(s) { mutableStateOf(found.map { it.first }.toSet()) }
     var picked by remember(s) { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Что удалось прочитать") },
+        title = { Text(stringResource(R.string.ocr_result_title)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 if (found.isEmpty()) {
                     item {
                         Text(
-                            "Автоматически ничего не нашлось. Нажмите на строку ниже, чтобы подставить её в поле.",
+                            stringResource(R.string.ocr_none),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -632,7 +635,7 @@ private fun OcrResultDialog(
                 }
                 item {
                     Text(
-                        "Распознанный текст (нажмите на строку):",
+                        stringResource(R.string.ocr_lines),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                     )
@@ -644,7 +647,11 @@ private fun OcrResultDialog(
                         }
                         if (picked == "$i") {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                listOf("name" to "Название", "dose" to "Доза", "note" to "Примечание").forEach { (f, l) ->
+                                listOf(
+                                    "name" to stringResource(R.string.f_name),
+                                    "dose" to stringResource(R.string.f_dose),
+                                    "note" to stringResource(R.string.f_note),
+                                ).forEach { (f, l) ->
                                     SuggestionChip(onClick = { onLine(f, line); picked = null }, label = { Text(l) })
                                 }
                             }
@@ -653,7 +660,7 @@ private fun OcrResultDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(checked) }) { Text("Применить") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+        confirmButton = { TextButton(onClick = { onApply(checked) }) { Text(stringResource(R.string.apply)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }

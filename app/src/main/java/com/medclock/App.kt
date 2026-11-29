@@ -16,6 +16,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.medclock.ui.ThemeState.load(this)
         Notifier.createChannels(this)
         scope.launch { DoseActions.rescheduleAll(this@App) }
     }
