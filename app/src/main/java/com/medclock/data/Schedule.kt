@@ -145,3 +145,31 @@ object Doses {
         return Math.round(counted.count { it.state == DoseState.TAKEN } * 100f / counted.size)
     }
 }
+
+object Stock {
+    fun unit(form: String): String = when (form) {
+        "Таблетка", "Капсула", "Укол", "Ингалятор" -> "шт."
+        "Капли" -> "кап."
+        "Сироп" -> "мл"
+        else -> "доз"
+    }
+
+    fun format(v: Double): String =
+        if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale("ru"), "%.1f", v)
+
+    fun isLow(m: Medicine): Boolean = m.stock != null && m.stock <= m.lowStockThreshold
+
+    /** Rough number of days the stock lasts, or null when unknown. */
+    fun daysLeft(m: Medicine): Int? {
+        val s = m.stock ?: return null
+        val perDay = Schedule.timesOf(m).size * Integer.bitCount(m.daysMask) / 7.0 * m.stockPerDose
+        if (perDay <= 0) return null
+        return (s / perDay).toInt()
+    }
+
+    fun text(m: Medicine): String? {
+        val s = m.stock ?: return null
+        val days = daysLeft(m)
+        return "Осталось ${format(s)} ${unit(m.form)}" + (days?.let { " · примерно на $it дн." } ?: "")
+    }
+}

@@ -46,6 +46,32 @@ object Notifier {
             setBypassDnd(true)
         }
         nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_STOCK, "Запас лекарств", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Предупреждения, что лекарство заканчивается"
+            },
+        )
+    }
+
+    const val CHANNEL_STOCK = "stock_v1"
+
+    fun showLowStock(ctx: Context, med: Medicine) {
+        if (!canPost(ctx)) return
+        val open = PendingIntent.getActivity(
+            ctx, 1, Intent(ctx, com.medclock.ui.MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, CHANNEL_STOCK)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle("Заканчивается: ${med.name}")
+            .setContentText((com.medclock.data.Stock.text(med) ?: "") + ". Пора купить ещё.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify("stock", med.id.toInt(), n)
+        } catch (_: SecurityException) {
+        }
     }
 
     fun canPost(ctx: Context): Boolean {

@@ -102,7 +102,7 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
         DoseActions.markOccurrence(ctx.applicationContext, item.medicine.id, item.time, status)
     }
 
-    fun undo(item: DoseItem) = scope.launch(Dispatchers.IO) { DoseActions.undo(item.medicine.id, item.time) }
+    fun undo(item: DoseItem) = scope.launch(Dispatchers.IO) { DoseActions.undo(ctx.applicationContext, item.medicine.id, item.time) }
 
     Scaffold(
         topBar = {
@@ -132,6 +132,8 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problems) item { WarningCard(onSettings) }
+            val low = meds?.filter { it.archivedAt == null && com.medclock.data.Stock.isLow(it) } ?: emptyList()
+            if (low.isNotEmpty()) item { LowStockCard(low) }
             when {
                 meds == null -> Unit
                 meds.none { it.archivedAt == null } && items.isEmpty() -> item { EmptyState(onAdd) }
@@ -177,6 +179,29 @@ private fun WarningCard(onClick: () -> Unit) {
                     "Нажмите, чтобы проверить настройки телефона",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LowStockCard(meds: List<Medicine>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "Пора купить",
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            meds.forEach { m ->
+                Text(
+                    "${m.name}: " + (com.medclock.data.Stock.text(m) ?: "").replaceFirstChar { it.lowercase() },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
             }
         }

@@ -14,9 +14,9 @@ object PhotoStore {
     private fun dir(ctx: Context) = File(ctx.filesDir, "photos").apply { mkdirs() }
 
     /** A temporary file the camera app writes into. */
-    fun newCameraUri(ctx: Context): Uri {
+    fun newCameraUri(ctx: Context, fileName: String = "shot.jpg"): Uri {
         val d = File(ctx.cacheDir, "camera").apply { mkdirs() }
-        val f = File(d, "shot.jpg")
+        val f = File(d, fileName)
         return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
     }
 

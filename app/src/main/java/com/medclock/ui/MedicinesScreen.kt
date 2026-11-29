@@ -84,6 +84,13 @@ private fun MedicineCard(m: Medicine, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (finished) StatusColors.skipped else MaterialTheme.colorScheme.primary,
                 )
+                com.medclock.data.Stock.text(m)?.let { t ->
+                    Text(
+                        t,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (com.medclock.data.Stock.isLow(m)) StatusColors.missed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

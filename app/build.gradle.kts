@@ -13,8 +13,8 @@ android {
         applicationId = "com.medclock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 102
-        versionName = "1.0.2"
+        versionCode = 103
+        versionName = "1.0.3"
     }
 
     // One shared debug key, so every APK built on GitHub installs over the previous one
@@ -73,4 +73,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // On-device text recognition for prescriptions (models are added to assets by CI)
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
 }

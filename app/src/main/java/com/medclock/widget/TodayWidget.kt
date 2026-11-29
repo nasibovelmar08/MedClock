@@ -1,0 +1,104 @@
+package com.medclock.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import com.medclock.App
+import com.medclock.R
+import com.medclock.data.DoseState
+import com.medclock.data.Doses
+import com.medclock.data.Schedule
+import com.medclock.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** Home screen widget: the next dose and today's progress. */
+class TodayWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        val ctx = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                WidgetUpdater.update(ctx)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
+object WidgetUpdater {
+    /** Fire-and-forget refresh, safe to call from anywhere. */
+    fun refresh(ctx: Context) {
+        App.instance.scope.launch { runCatching { update(ctx.applicationContext) } }
+    }
+
+    suspend fun update(ctx: Context) {
+        val manager = AppWidgetManager.getInstance(ctx)
+        val ids = manager.getAppWidgetIds(ComponentName(ctx, TodayWidget::class.java))
+        if (ids.isEmpty()) return
+
+        val now = System.currentTimeMillis()
+        val today = Schedule.toDate(now)
+        val meds = App.db.medicines().getAll()
+        val logs = App.db.logs().getRange(Schedule.dayStart(today), Schedule.dayStart(today.plusDays(1)))
+        val items = Doses.forDay(today, meds, logs, now)
+        val taken = items.count { it.state == DoseState.TAKEN }
+
+        val due = items.firstOrNull { it.state == DoseState.DUE }
+        val upcoming = items.firstOrNull { it.state == DoseState.UPCOMING }
+        val next = due ?: upcoming
+
+        val label: String
+        val time: String
+        val name: String
+        when {
+            next != null -> {
+                label = if (next.state == DoseState.DUE) "Пора принять" else "Следующий приём"
+                time = Schedule.timeText(next.time)
+                name = listOf(next.medicine.name, next.medicine.dose).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            meds.none { it.archivedAt == null } -> {
+                label = "MedClock"
+                time = "—"
+                name = "Добавьте лекарство"
+            }
+            else -> {
+                val later = meds.filter { it.archivedAt == null }
+                    .mapNotNull { m -> Schedule.nextAfter(m, now)?.let { m to it } }
+                    .minByOrNull { it.second }
+                label = "На сегодня всё"
+                if (later != null) {
+                    val date = Schedule.toDate(later.second)
+                    time = Schedule.timeText(later.second)
+                    name = (if (date == today.plusDays(1)) "Завтра: " else "${date.dayOfMonth}.${"%02d".format(date.monthValue)}: ") +
+                        later.first.name
+                } else {
+                    time = "✓"
+                    name = "Приёмов больше нет"
+                }
+            }
+        }
+
+        val views = RemoteViews(ctx.packageName, R.layout.widget_today).apply {
+            setTextViewText(R.id.widget_label, label)
+            setTextViewText(R.id.widget_time, time)
+            setTextViewText(R.id.widget_name, name)
+            setTextViewText(
+                R.id.widget_progress,
+                if (items.isEmpty()) "Сегодня приёмов нет" else "Принято $taken из ${items.size}",
+            )
+            val open = PendingIntent.getActivity(
+                ctx, 2, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            setOnClickPendingIntent(R.id.widget_root, open)
+        }
+        manager.updateAppWidget(ids, views)
+    }
+}

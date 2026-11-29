@@ -67,6 +67,16 @@ import com.medclock.alarm.DoseActions
 import com.medclock.data.Medicine
 import com.medclock.data.Schedule
 import com.medclock.util.PhotoStore
+import com.medclock.data.Stock
+import com.medclock.util.Ocr
+import com.medclock.util.OcrParser
+import com.medclock.util.OcrSuggestion
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,6 +112,14 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     var startDate by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var hasEnd by rememberSaveable { mutableStateOf(false) }
     var endDate by rememberSaveable { mutableStateOf(LocalDate.now().plusDays(6).toEpochDay()) }
+    var trackStock by rememberSaveable { mutableStateOf(false) }
+    var stockText by rememberSaveable { mutableStateOf("") }
+    var perDoseText by rememberSaveable { mutableStateOf("1") }
+    var thresholdText by rememberSaveable { mutableStateOf("5") }
+
+    var ocrChooser by remember { mutableStateOf(false) }
+    var ocrBusy by remember { mutableStateOf(false) }
+    var ocrResult by remember { mutableStateOf<OcrSuggestion?>(null) }
 
     var timeDialog by remember { mutableStateOf<String?>(null) } // "add" or "interval"
     var dateDialog by remember { mutableStateOf<String?>(null) } // "start" or "end"
@@ -116,6 +134,10 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                 type = m.scheduleType; times = m.times; intervalHours = m.intervalHours
                 intervalStart = m.intervalStart; daysMask = m.daysMask; startDate = m.startDate
                 hasEnd = m.endDate != null; endDate = m.endDate ?: (m.startDate + 6)
+                trackStock = m.stock != null
+                stockText = m.stock?.let { Stock.format(it) } ?: ""
+                perDoseText = Stock.format(m.stockPerDose)
+                thresholdText = Stock.format(m.lowStockThreshold)
             }
             loaded = true
         }
@@ -134,10 +156,59 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
         }
     }
 
+    fun runOcr(uri: android.net.Uri) {
+        ocrBusy = true
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { OcrParser.parse(Ocr.recognize(ctx.applicationContext, uri)) }
+            }
+            ocrBusy = false
+            result.onSuccess { s ->
+                if (s.lines.isEmpty()) Toast.makeText(ctx, "Текст не найден. Попробуйте снять ближе и при хорошем свете.", Toast.LENGTH_LONG).show()
+                else ocrResult = s
+            }.onFailure { e ->
+                Toast.makeText(ctx, e.message ?: "Не удалось распознать текст", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val ocrPick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) runOcr(uri)
+    }
+    val ocrTake = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) runOcr(PhotoStore.newCameraUri(ctx, "ocr.jpg"))
+    }
+
+    fun applyOcr(s: OcrSuggestion, use: Set<String>) {
+        if ("name" in use && s.name != null) name = s.name
+        if ("dose" in use && s.dose != null) dose = s.dose
+        if ("note" in use && s.note != null) note = s.note
+        if ("times" in use && s.times != null) {
+            type = Medicine.TYPE_TIMES
+            times = Schedule.formatTimes(s.times)
+        }
+        if ("interval" in use && s.intervalHours != null) {
+            type = Medicine.TYPE_INTERVAL
+            intervalHours = s.intervalHours
+        }
+        if ("course" in use && s.courseDays != null) {
+            hasEnd = true
+            endDate = startDate + s.courseDays - 1
+        }
+    }
+
+    fun parseNum(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull()
+
     fun save() {
         val timeList = Schedule.parseTimes(times)
+        val stockValue = parseNum(stockText)
+        val perDose = parseNum(perDoseText)
+        val threshold = parseNum(thresholdText)
         val error = when {
             name.isBlank() -> "Введите название"
+            trackStock && (stockValue == null || stockValue < 0) -> "Укажите, сколько лекарства осталось"
+            trackStock && (perDose == null || perDose <= 0) -> "Укажите, сколько списывать за приём"
+            trackStock && (threshold == null || threshold < 0) -> "Укажите, когда предупредить"
             type == Medicine.TYPE_TIMES && timeList.isEmpty() -> "Добавьте хотя бы одно время приёма"
             daysMask == 0 -> "Выберите хотя бы один день недели"
             hasEnd && endDate < startDate -> "Дата окончания раньше даты начала"
@@ -166,10 +237,15 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                     daysMask = daysMask,
                     startDate = startDate,
                     endDate = if (hasEnd) endDate else null,
+                    stock = if (trackStock) stockValue else null,
+                    stockPerDose = if (trackStock) perDose ?: 1.0 else base.stockPerDose,
+                    lowStockThreshold = if (trackStock) threshold ?: 5.0 else base.lowStockThreshold,
+                    // A refill above the warning level re-arms the warning
+                    lowStockWarned = trackStock && stockValue != null && threshold != null &&
+                        stockValue <= threshold && base.lowStockWarned,
                 )
-                val saved = if (existing == null) m.copy(id = dao.insert(m)) else m.also { dao.update(it) }
+                DoseActions.saveMedicine(ctx.applicationContext, m)
                 if (existing?.photoPath != null && existing.photoPath != photoPath) PhotoStore.delete(existing.photoPath)
-                AlarmScheduler.scheduleNext(ctx.applicationContext, saved)
             }
             onDone()
         }
@@ -194,6 +270,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
             Modifier.fillMaxSize().padding(p).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            OutlinedButton(onClick = { ocrChooser = true }, enabled = !ocrBusy, modifier = Modifier.fillMaxWidth()) {
+                Text("Заполнить по фото рецепта или упаковки")
+            }
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
                 label = { Text("Название") },
@@ -334,11 +413,106 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
                 }
             }
 
+            HorizontalDivider()
+            Section("Запас")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Считать, сколько осталось", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "При отметке «Принял» запас уменьшается, а когда остаётся мало, приходит напоминание купить ещё.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = trackStock, onCheckedChange = { trackStock = it })
+            }
+            if (trackStock) {
+                val unit = Stock.unit(form)
+                OutlinedTextField(
+                    value = stockText, onValueChange = { stockText = it },
+                    label = { Text("Сейчас в наличии, $unit") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = perDoseText, onValueChange = { perDoseText = it },
+                        label = { Text("За один приём") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = thresholdText, onValueChange = { thresholdText = it },
+                        label = { Text("Предупредить при") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
             Spacer(Modifier.size(8.dp))
             Button(onClick = { save() }, enabled = loaded && !saving, modifier = Modifier.fillMaxWidth()) {
                 Text("Сохранить")
             }
         }
+    }
+
+    if (ocrChooser) {
+        AlertDialog(
+            onDismissRequest = { ocrChooser = false },
+            title = { Text("Распознать рецепт или упаковку") },
+            text = {
+                Text(
+                    "Сфотографируйте печатный текст ровно и при хорошем свете. Приложение найдёт название, дозу, " +
+                        "сколько раз в день принимать и примечания. Всё работает на телефоне, без интернета.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ocrChooser = false
+                    ocrTake.launch(PhotoStore.newCameraUri(ctx, "ocr.jpg"))
+                }) { Text("Сфотографировать") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    ocrChooser = false
+                    ocrPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text("Из галереи") }
+            },
+        )
+    }
+
+    if (ocrBusy) {
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            title = { Text("Распознаю текст…") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(28.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Text("Это может занять до минуты.")
+                }
+            },
+        )
+    }
+
+    ocrResult?.let { s ->
+        OcrResultDialog(
+            s = s,
+            onDismiss = { ocrResult = null },
+            onApply = { use -> applyOcr(s, use); ocrResult = null },
+            onLine = { field, line ->
+                when (field) {
+                    "name" -> name = line
+                    "dose" -> dose = line
+                    "note" -> note = line
+                }
+            },
+        )
     }
 
     timeDialog?.let { mode ->
@@ -414,4 +588,72 @@ fun DatePickDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate
     ) {
         DatePicker(state = state)
     }
+}
+
+@Composable
+private fun OcrResultDialog(
+    s: OcrSuggestion,
+    onDismiss: () -> Unit,
+    onApply: (Set<String>) -> Unit,
+    onLine: (field: String, line: String) -> Unit,
+) {
+    val found = buildList {
+        s.name?.let { add("name" to "Название: $it") }
+        s.dose?.let { add("dose" to "Доза: $it") }
+        s.times?.let { t -> add("times" to "Время: " + t.joinToString(", ") { it.format(Schedule.HHMM) }) }
+        s.intervalHours?.let { add("interval" to "Каждые $it ч") }
+        s.note?.let { add("note" to "Примечание: $it") }
+        s.courseDays?.let { add("course" to "Курс: $it дн.") }
+    }
+    var checked by remember(s) { mutableStateOf(found.map { it.first }.toSet()) }
+    var picked by remember(s) { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Что удалось прочитать") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                if (found.isEmpty()) {
+                    item {
+                        Text(
+                            "Автоматически ничего не нашлось. Нажмите на строку ниже, чтобы подставить её в поле.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                items(found, key = { it.first }) { (key, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = key in checked,
+                            onCheckedChange = { on -> checked = if (on) checked + key else checked - key },
+                        )
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                item {
+                    Text(
+                        "Распознанный текст (нажмите на строку):",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    )
+                }
+                items(s.lines.withIndex().toList(), key = { "line_${it.index}" }) { (i, line) ->
+                    Column {
+                        TextButton(onClick = { picked = if (picked == "$i") null else "$i" }) {
+                            Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
+                        }
+                        if (picked == "$i") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("name" to "Название", "dose" to "Доза", "note" to "Примечание").forEach { (f, l) ->
+                                    SuggestionChip(onClick = { onLine(f, line); picked = null }, label = { Text(l) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(checked) }) { Text("Применить") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+    )
 }

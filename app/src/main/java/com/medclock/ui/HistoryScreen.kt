@@ -46,6 +46,9 @@ import com.medclock.data.DoseItem
 import com.medclock.data.DoseState
 import com.medclock.data.Doses
 import com.medclock.data.Schedule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -80,7 +83,51 @@ fun HistoryScreen() {
     val thirty = remember(meds, logs, now) { Doses.adherence((0L..29L).flatMap { itemsFor(today.minusDays(it)) }) }
     val selectedItems = remember(meds, logs, selected, now) { itemsFor(selected) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("История") }) }) { p ->
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var reportDialog by remember { mutableStateOf(false) }
+    var making by remember { mutableStateOf(false) }
+
+    if (reportDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { reportDialog = false },
+            title = { Text("PDF-отчёт для врача") },
+            text = {
+                Column {
+                    Text("За какой период?")
+                    listOf(7, 30, 90).forEach { d ->
+                        androidx.compose.material3.TextButton(onClick = {
+                            reportDialog = false
+                            making = true
+                            scope.launch {
+                                val file = runCatching {
+                                    withContext(Dispatchers.IO) { com.medclock.util.ReportPdf.create(ctx.applicationContext, d) }
+                                }.getOrNull()
+                                making = false
+                                if (file != null) com.medclock.util.ReportPdf.share(ctx, file)
+                                else android.widget.Toast.makeText(ctx, "Не удалось создать отчёт", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text("$d дней") }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { reportDialog = false }) { Text("Отмена") } },
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("История") },
+                actions = {
+                    androidx.compose.material3.TextButton(onClick = { reportDialog = true }, enabled = !making) {
+                        Text(if (making) "Создаю…" else "PDF для врача")
+                    }
+                },
+            )
+        },
+    ) { p ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(p),
             contentPadding = PaddingValues(16.dp),

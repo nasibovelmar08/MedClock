@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MedClock</string>
+    <string name="widget_description">Следующий приём и сколько принято сегодня</string>
 </resources>

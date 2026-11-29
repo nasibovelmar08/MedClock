@@ -27,6 +27,14 @@ data class Medicine(
     val endDate: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val archivedAt: Long? = null,
+    /** Units left; null = stock is not tracked */
+    val stock: Double? = null,
+    /** Units used per intake, e.g. 0.5 tablet */
+    val stockPerDose: Double = 1.0,
+    /** Warn when stock falls to this amount */
+    val lowStockThreshold: Double = 5.0,
+    /** A low stock warning was already shown for the current stock */
+    val lowStockWarned: Boolean = false,
 ) {
     companion object {
         const val TYPE_TIMES = "TIMES"
