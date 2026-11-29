@@ -35,14 +35,20 @@ jobs:
           done
           ls -la app/src/main/assets/tessdata
 
+      # On tags the key is required. On pushes to main it is used when present, so every push
+      # also checks that the release build signs correctly (nothing is published then).
       - name: Release key from GitHub Secrets
-        if: github.ref_type == 'tag'
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.MEDCLOCK_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret MEDCLOCK_KEYSTORE_BASE64 is missing: add the release key in Settings → Secrets and variables → Actions"
-            exit 1
+            if [ "${{ github.ref_type }}" = "tag" ]; then
+              echo "::error::Secret MEDCLOCK_KEYSTORE_BASE64 is missing: add the release key in Settings → Secrets and variables → Actions"
+              exit 1
+            fi
+            echo "::warning::No release key in Secrets, the release build stays unsigned"
+            exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "MEDCLOCK_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
@@ -78,6 +84,13 @@ jobs:
           fi
           echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
           echo "ARTIFACT_NAME=$ARTIFACT" >> "$GITHUB_ENV"
+
+      - name: Check the release signature
+        if: env.MEDCLOCK_KEYSTORE_FILE != ''
+        run: |
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          CERT=$("$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "SHA-256")
+          echo "::notice::Release APK signed with the MedClock key. $CERT"
 
       - uses: actions/upload-artifact@v4
         with:
