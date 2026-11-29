@@ -256,7 +256,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.if (isNew) R.string.edit_new else R.string.edit_edit)) },
+                title = { Text(stringResource(if (isNew) R.string.edit_new else R.string.edit_edit)) },
                 navigationIcon = {
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
                 },

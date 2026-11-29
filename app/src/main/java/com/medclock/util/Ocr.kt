@@ -87,31 +87,31 @@ data class OcrSuggestion(
 
 object OcrParser {
     private val SKIP = Regex(
-        "(рецепт|дата|врач|пациент|ф\.?\s?и\.?\s?о|подпись|печать|поликлиник|больниц|адрес|телефон|" +
-            "годен|серия|хранить|производ|состав|инструкц|www|http|штрих|rp\.?|recipe|" +
+        "(рецепт|дата|врач|пациент|ф\\.?\\s?и\\.?\\s?о|подпись|печать|поликлиник|больниц|адрес|телефон|" +
+            "годен|серия|хранить|производ|состав|инструкц|www|http|штрих|rp\\.?|recipe|" +
             "resept|tarix|həkim|xəstə|imza|möhür|ünvan|seriya|saxla|tərkib|təlimat|istehsal)",
         RegexOption.IGNORE_CASE,
     )
     private val STRENGTH = Regex(
-        "(\d+(?:[.,]\d+)?)\s?(мг|mg|mq|мкг|mcg|mkq|µg|г|g|q|мл|ml|ме|iu|ед|bv)\b",
+        "(\\d+(?:[.,]\\d+)?)\\s?(мг|mg|mq|мкг|mcg|mkq|µg|г|g|q|мл|ml|ме|iu|ед|bv)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val PER_INTAKE = Regex(
-        "по\s+(\d+(?:[.,]\d+)?|1/2|½|одной|одну|половине|две|два)\s+(таб\w*|капс\w*|кап\w*|ложк\w*|мл|пак\w*|доз\w*)" +
-            "|(\d+(?:[.,]\d+)?|1/2|½|yarım)\s+(tablet\w*|kapsul\w*|damcı\w*|qaşıq\w*)",
+        "по\\s+(\\d+(?:[.,]\\d+)?|1/2|½|одной|одну|половине|две|два)\\s+(таб\\w*|капс\\w*|кап\\w*|ложк\\w*|мл|пак\\w*|доз\\w*)" +
+            "|(\\d+(?:[.,]\\d+)?|1/2|½|yarım)\\s+(tablet\\w*|kapsul\\w*|damcı\\w*|qaşıq\\w*)",
         RegexOption.IGNORE_CASE,
     )
     private val TIMES_A_DAY = Regex(
-        "(\d)\s*(?:-?\s*х\s*)?(?:раз[а]?\s*(?:в|/)\s*(?:день|сут\w*)|р\s*/\s*д|р\.?\s?в\s?д)" +
-            "|gündə\s*(\d)\s*dəfə|(\d)\s*dəfə\s*gündə|(\d)\s*times?\s*(?:a|per)\s*day",
+        "(\\d)\\s*(?:-?\\s*х\\s*)?(?:раз[а]?\\s*(?:в|/)\\s*(?:день|сут\\w*)|р\\s*/\\s*д|р\\.?\\s?в\\s?д)" +
+            "|gündə\\s*(\\d)\\s*dəfə|(\\d)\\s*dəfə\\s*gündə|(\\d)\\s*times?\\s*(?:a|per)\\s*day",
         RegexOption.IGNORE_CASE,
     )
     private val EVERY_HOURS = Regex(
-        "кажды[ейх]\s+(\d+)\s*час|hər\s+(\d+)\s*saat|every\s+(\d+)\s*h",
+        "кажды[ейх]\\s+(\\d+)\\s*час|hər\\s+(\\d+)\\s*saat|every\\s+(\\d+)\\s*h",
         RegexOption.IGNORE_CASE,
     )
     private val COURSE = Regex(
-        "(?:в\s+течени[ие]|курс\w*)\s*(\d+)\s*(?:дн\w*|сут\w*|день)|(\d+)\s*(?:дн\w*|сут\w*|gün\w*|days?)",
+        "(?:в\\s+течени[ие]|курс\\w*)\\s*(\\d+)\\s*(?:дн\\w*|сут\\w*|день)|(\\d+)\\s*(?:дн\\w*|сут\\w*|gün\\w*|days?)",
         RegexOption.IGNORE_CASE,
     )
 
@@ -129,7 +129,7 @@ object OcrParser {
 
     fun parse(text: String): OcrSuggestion {
         val lines = text.lines()
-            .map { it.replace(Regex("\s+"), " ").trim(' ', '|', '_', '—', '-', '.', ',') }
+            .map { it.replace(Regex("\\s+"), " ").trim(' ', '|', '_', '—', '-', '.', ',') }
             .filter { line -> line.length >= 3 && line.count { it.isLetter() } >= 2 }
         val flat = lines.joinToString(" ")
         val lower = flat.lowercase()
