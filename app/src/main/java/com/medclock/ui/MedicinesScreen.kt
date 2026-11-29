@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.medclock.App
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.medclock.R
 import androidx.compose.ui.res.stringResource
 import com.medclock.data.Medicine
@@ -37,13 +38,24 @@ import com.medclock.data.Schedule
 import java.time.LocalDate
 
 @Composable
-fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
+fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, asTab: Boolean = true, onBack: () -> Unit = {}) {
     val medsState by remember { App.db.medicines().observeActive() }.collectAsState(initial = null)
     val meds = medsState
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_meds)) }) },
+        contentWindowInsets = if (asTab) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+        else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!asTab) TopAppBar(
+                title = { Text(stringResource(R.string.tab_meds)) },
+                navigationIcon = {
+                    androidx.compose.material3.IconButton(onClick = onBack) {
+                        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+            )
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_medicine)) }
+            if (!asTab) FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_medicine)) }
         },
     ) { p ->
         LazyColumn(

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -112,6 +113,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             LanguageSection()
             ThemeSection()
+            MenuSection()
 
             SectionTitle(stringResource(R.string.s_if_not))
             Text(stringResource(R.string.s_repeat_every), style = MaterialTheme.typography.bodyLarge)
@@ -305,7 +307,7 @@ private fun Choice(options: List<Int>, value: Int, label: @Composable (Int) -> S
 }
 
 @Composable
-private fun BackupSection() {
+fun BackupSection(showTitle: Boolean = true) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -334,7 +336,7 @@ private fun BackupSection() {
         if (uri != null) restoreUri = uri
     }
 
-    SectionTitle(stringResource(R.string.backup_title))
+    if (showTitle) SectionTitle(stringResource(R.string.backup_title))
     Text(stringResource(R.string.backup_text), style = MaterialTheme.typography.bodyMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
@@ -363,5 +365,92 @@ private fun BackupSection() {
             },
             dismissButton = { TextButton(onClick = { restoreUri = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** Settings → Menu: bottom tabs and top buttons, turn on/off and move up. */
+@Composable
+private fun MenuSection() {
+    val ctx = LocalContext.current
+    SectionTitle(stringResource(R.string.s_menu))
+
+    Text(stringResource(R.string.bottom_bar), style = MaterialTheme.typography.titleSmall)
+    Text(
+        stringResource(R.string.bottom_bar_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val tabs = MenuState.tabs()
+    val tabsOn = tabs.count { it.second }
+    Card(Modifier.fillMaxWidth()) {
+        Column {
+            tabs.forEachIndexed { i, (id, on) ->
+                val fixed = id == MenuState.TODAY
+                MenuRow(
+                    icon = MenuState.tabIcon(id),
+                    label = stringResource(MenuState.tabLabel(id)),
+                    on = on,
+                    canToggle = !fixed && !(on && tabsOn <= MenuState.MIN_TABS),
+                    canMoveUp = !fixed && i > 1,
+                    onToggle = { v ->
+                        MenuState.saveTabs(ctx, tabs.toMutableList().also { it[i] = id to v })
+                    },
+                    onMoveUp = {
+                        MenuState.saveTabs(ctx, tabs.toMutableList().also { java.util.Collections.swap(it, i, i - 1) })
+                    },
+                )
+            }
+        }
+    }
+
+    Text(stringResource(R.string.top_buttons), style = MaterialTheme.typography.titleSmall)
+    Text(
+        stringResource(R.string.top_buttons_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val buttons = MenuState.buttons()
+    Card(Modifier.fillMaxWidth()) {
+        Column {
+            buttons.forEachIndexed { i, (id, on) ->
+                MenuRow(
+                    icon = MenuState.buttonIcon(id),
+                    label = stringResource(MenuState.buttonLabel(id)),
+                    on = on,
+                    canToggle = true,
+                    canMoveUp = i > 0,
+                    onToggle = { v ->
+                        MenuState.saveButtons(ctx, buttons.toMutableList().also { it[i] = id to v })
+                    },
+                    onMoveUp = {
+                        MenuState.saveButtons(ctx, buttons.toMutableList().also { java.util.Collections.swap(it, i, i - 1) })
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    on: Boolean,
+    canToggle: Boolean,
+    canMoveUp: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onMoveUp: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(16.dp))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        IconButton(onClick = onMoveUp, enabled = canMoveUp) {
+            Icon(androidx.compose.material.icons.Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.move_up))
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = onToggle, enabled = canToggle)
     }
 }

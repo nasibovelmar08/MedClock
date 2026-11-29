@@ -254,4 +254,12 @@
     <string name="theme_contrast">Large, high contrast</string>
     <string name="theme_warm">Warm</string>
     <string name="theme_preview_text">8:00 · Aspirin</string>
+    <string name="b_ocr">Add from a prescription photo</string>
+    <string name="more">More</string>
+    <string name="move_up">Move up</string>
+    <string name="s_menu">Menu</string>
+    <string name="bottom_bar">Bottom bar</string>
+    <string name="bottom_bar_hint">«Today» is always first. At least two tabs; turned off tabs move to the «⋮» menu.</string>
+    <string name="top_buttons">Top buttons</string>
+    <string name="top_buttons_hint">Three buttons fit at the top; the rest go to the «⋮» menu. Settings, if turned off, also go to «⋮».</string>
 </resources>

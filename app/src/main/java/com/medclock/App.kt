@@ -17,6 +17,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         com.medclock.ui.ThemeState.load(this)
+        com.medclock.ui.MenuState.load(this)
         Notifier.createChannels(this)
         scope.launch { DoseActions.rescheduleAll(this@App) }
     }

@@ -235,4 +235,12 @@
     <string name="theme_contrast">İri və kontrastlı</string>
     <string name="theme_warm">İsti</string>
     <string name="theme_preview_text">8:00 · Aspirin</string>
+    <string name="b_ocr">Resept şəklindən əlavə et</string>
+    <string name="more">Daha çox</string>
+    <string name="move_up">Yuxarı</string>
+    <string name="s_menu">Menyu</string>
+    <string name="bottom_bar">Alt panel</string>
+    <string name="bottom_bar_hint">«Bu gün» həmişə birincidir. Ən azı iki bölmə; söndürülənlər «⋮» menyusuna keçir.</string>
+    <string name="top_buttons">Yuxarı düymələr</string>
+    <string name="top_buttons_hint">Yuxarıda 3 düymə yerləşir, qalanları «⋮» menyusuna keçir. Ayarları söndürsəniz, onlar da «⋮»-də olacaq.</string>
 </resources>

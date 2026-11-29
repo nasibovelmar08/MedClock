@@ -108,33 +108,19 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
 
     fun undo(item: DoseItem) = scope.launch(Dispatchers.IO) { DoseActions.undo(ctx.applicationContext, item.medicine.id, item.time) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.tab_today))
-                        Text(
-                            today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", loc)).replaceFirstChar { it.titlecase(loc) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings)) }
-                },
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_medicine)) }
-        },
-    ) { p ->
+    Scaffold(contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { p ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(p),
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                Text(
+                    today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", loc)).replaceFirstChar { it.titlecase(loc) },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (problems) item { WarningCard(onSettings) }
             val low = meds?.filter { it.archivedAt == null && com.medclock.data.Stock.isLow(it) } ?: emptyList()
             if (low.isNotEmpty()) item { LowStockCard(low) }

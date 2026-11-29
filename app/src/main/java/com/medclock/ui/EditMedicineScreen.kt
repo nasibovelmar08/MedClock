@@ -95,7 +95,7 @@ private val COURSE_DAYS = listOf(5, 7, 10, 14, 30)
 private val DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 @Composable
-fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
+fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val isNew = id == 0L
@@ -122,6 +122,13 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit) {
     var ocrChooser by remember { mutableStateOf(false) }
     var ocrBusy by remember { mutableStateOf(false) }
     var ocrResult by remember { mutableStateOf<OcrSuggestion?>(null) }
+    var ocrAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startOcr) {
+        if (startOcr && !ocrAsked) {
+            ocrAsked = true
+            ocrChooser = true
+        }
+    }
 
     var timeDialog by remember { mutableStateOf<String?>(null) } // "add" or "interval"
     var dateDialog by remember { mutableStateOf<String?>(null) } // "start" or "end"

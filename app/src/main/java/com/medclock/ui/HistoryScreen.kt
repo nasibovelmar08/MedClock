@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.medclock.App
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.medclock.R
 import androidx.compose.ui.res.stringResource
 import com.medclock.data.DoseItem
@@ -61,7 +62,7 @@ import java.util.Locale
 
 
 @Composable
-fun HistoryScreen() {
+fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
     val now by rememberNow()
     val today = Schedule.toDate(now)
     var month by remember { mutableStateOf(YearMonth.from(today)) }
@@ -87,45 +88,15 @@ fun HistoryScreen() {
 
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val loc = com.medclock.util.Lang.locale(ctx)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var reportDialog by remember { mutableStateOf(false) }
-    var making by remember { mutableStateOf(false) }
-
-    if (reportDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { reportDialog = false },
-            title = { Text(stringResource(R.string.pdf_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.pdf_period))
-                    listOf(7, 30, 90).forEach { d ->
-                        androidx.compose.material3.TextButton(onClick = {
-                            reportDialog = false
-                            making = true
-                            scope.launch {
-                                val file = runCatching {
-                                    withContext(Dispatchers.IO) { com.medclock.util.ReportPdf.create(ctx.applicationContext, d) }
-                                }.getOrNull()
-                                making = false
-                                if (file != null) com.medclock.util.ReportPdf.share(ctx, file)
-                                else android.widget.Toast.makeText(ctx, ctx.getString(R.string.pdf_failed), android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }) { Text(stringResource(R.string.pdf_days, d)) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { reportDialog = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
     Scaffold(
+        contentWindowInsets = if (asTab) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+        else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            TopAppBar(
+            if (!asTab) TopAppBar(
                 title = { Text(stringResource(R.string.tab_history)) },
-                actions = {
-                    androidx.compose.material3.TextButton(onClick = { reportDialog = true }, enabled = !making) {
-                        Text(stringResource(if (making) R.string.pdf_making else R.string.pdf_button))
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -299,4 +270,34 @@ private fun StatCard(title: String, percent: Int?, modifier: Modifier = Modifier
             Text(stringResource(R.string.stat_caption), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** "PDF for the doctor": choose a period, then the report is created and shared. */
+@Composable
+fun PdfReportDialog(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pdf_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.pdf_period))
+                listOf(7, 30, 90).forEach { d ->
+                    androidx.compose.material3.TextButton(onClick = {
+                        onDismiss()
+                        android.widget.Toast.makeText(ctx, ctx.getString(R.string.pdf_making), android.widget.Toast.LENGTH_SHORT).show()
+                        App.instance.scope.launch {
+                            val file = runCatching { com.medclock.util.ReportPdf.create(ctx.applicationContext, d) }.getOrNull()
+                            withContext(Dispatchers.Main) {
+                                if (file != null) com.medclock.util.ReportPdf.share(ctx, file)
+                                else android.widget.Toast.makeText(ctx, ctx.getString(R.string.pdf_failed), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }) { Text(stringResource(R.string.pdf_days, d)) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
