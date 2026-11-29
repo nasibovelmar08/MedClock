@@ -1,5 +1,8 @@
 name: Build APK
 
+# Every push to main: a test build (MedClock-test-apk in the run's Artifacts).
+# A pushed tag (for example 1.0.5): a release build signed with the permanent key
+# from GitHub Secrets, published as a GitHub Release.
 on:
   push:
     branches: [main]
@@ -32,11 +35,29 @@ jobs:
           done
           ls -la app/src/main/assets/tessdata
 
-      - name: Build debug APK
+      - name: Release key from GitHub Secrets
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MEDCLOCK_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret MEDCLOCK_KEYSTORE_BASE64 is missing: add the release key in Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "MEDCLOCK_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          MEDCLOCK_KEYSTORE_PASSWORD: ${{ secrets.MEDCLOCK_KEYSTORE_PASSWORD }}
+          MEDCLOCK_KEY_ALIAS: ${{ secrets.MEDCLOCK_KEY_ALIAS }}
+          MEDCLOCK_KEY_PASSWORD: ${{ secrets.MEDCLOCK_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log; then
+          # Branch builds also build an unsigned release, so a tag never meets a surprise
+          if [ "${{ github.ref_type }}" = "tag" ]; then TASK=assembleRelease; else TASK="assembleDebug assembleRelease"; fi
+          if ! ./gradlew $TASK --no-daemon 2>&1 | tee build.log; then
             # Show compiler errors as annotations on the run page
             grep -E "^e: |error:|What went wrong" -A2 build.log | head -40 | while IFS= read -r line; do
               echo "::error::${line}"
@@ -44,19 +65,25 @@ jobs:
             exit 1
           fi
 
-      - name: Rename APK
+      - name: Name the APK
         run: |
-          NAME=MedClock-debug.apk
-          if [ "${{ github.ref_type }}" = "tag" ]; then NAME="MedClock-${{ github.ref_name }}.apk"; fi
-          cp app/build/outputs/apk/debug/app-debug.apk "$NAME"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            NAME="MedClock-${{ github.ref_name }}.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$NAME"
+            ARTIFACT="MedClock-${{ github.ref_name }}"
+          else
+            NAME="MedClock-test.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$NAME"
+            ARTIFACT="MedClock-test-apk"
+          fi
           echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=$ARTIFACT" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MedClock-debug-apk
+          name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.APK_NAME }}
 
-      # A pushed tag (for example 1.0.2) becomes a GitHub Release with the APK attached.
       - name: Publish release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
@@ -64,3 +91,7 @@ jobs:
           name: MedClock ${{ github.ref_name }}
           files: ${{ env.APK_NAME }}
           generate_release_notes: true
+
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

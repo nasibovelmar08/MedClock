@@ -17,8 +17,10 @@ android {
         versionName = "1.0.5"
     }
 
-    // One shared debug key, so every APK built on GitHub installs over the previous one
-    // without uninstalling (and without losing the saved medicines).
+    // Debug (test builds from every push): one shared key from the repo.
+    // Release (published versions): the permanent key, given by CI from GitHub Secrets.
+    // The release key is never stored in the repository.
+    val releaseStore = System.getenv("MEDCLOCK_KEYSTORE_FILE")
     signingConfigs {
         getByName("debug") {
             storeFile = rootProject.file("keystore/debug.keystore")
@@ -26,14 +28,25 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (!releaseStore.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = System.getenv("MEDCLOCK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MEDCLOCK_KEY_ALIAS")
+                keyPassword = System.getenv("MEDCLOCK_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
         }
         release {
             isMinifyEnabled = false
+            if (!releaseStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
