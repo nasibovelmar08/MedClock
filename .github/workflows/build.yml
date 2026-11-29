@@ -3,8 +3,12 @@ name: Build APK
 on:
   push:
     branches: [main]
+    tags: ['*']
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -25,9 +29,22 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk MedClock-debug.apk
+        run: |
+          NAME=MedClock-debug.apk
+          if [ "${{ github.ref_type }}" = "tag" ]; then NAME="MedClock-${{ github.ref_name }}.apk"; fi
+          cp app/build/outputs/apk/debug/app-debug.apk "$NAME"
+          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: MedClock-debug-apk
-          path: MedClock-debug.apk
+          path: ${{ env.APK_NAME }}
+
+      # A pushed tag (for example 1.0.2) becomes a GitHub Release with the APK attached.
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MedClock ${{ github.ref_name }}
+          files: ${{ env.APK_NAME }}
+          generate_release_notes: true
