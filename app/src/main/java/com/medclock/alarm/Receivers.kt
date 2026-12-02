@@ -35,6 +35,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 AlarmScheduler.ACTION_SKIP -> DoseActions.setStatus(ctx, logId, DoseLog.SKIPPED)
                 AlarmScheduler.ACTION_SNOOZE -> DoseActions.snooze(ctx, logId)
                 AlarmScheduler.ACTION_TEST -> Notifier.showTest(ctx)
+                AlarmScheduler.ACTION_VISIT -> DoseActions.onVisit(ctx, intent.getLongExtra(AlarmScheduler.EXTRA_VISIT_ID, -1))
+                AlarmScheduler.ACTION_DAILY -> DoseActions.onDaily(ctx)
             }
         }
     }

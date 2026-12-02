@@ -92,4 +92,40 @@ object AlarmScheduler {
             ctx, logId.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    // --- Doctor visits and tests ---
+
+    const val ACTION_VISIT = "com.medclock.VISIT"
+    const val ACTION_DAILY = "com.medclock.DAILY"
+    const val EXTRA_VISIT_ID = "visit_id"
+
+    private fun visitPi(ctx: Context, id: Long, flags: Int): PendingIntent? {
+        val intent = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_VISIT).putExtra(EXTRA_VISIT_ID, id)
+        return PendingIntent.getBroadcast(ctx, id.toInt(), intent, flags or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    fun scheduleVisit(ctx: Context, a: com.medclock.data.Appointment) {
+        cancelVisit(ctx, a.id)
+        if (a.done || a.remindMinutes <= 0) return
+        val at = a.time - a.remindMinutes * 60_000L
+        if (at <= System.currentTimeMillis()) return
+        val pi = visitPi(ctx, a.id, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+        setAlarm(ctx, at, pi)
+    }
+
+    fun cancelVisit(ctx: Context, id: Long) {
+        visitPi(ctx, id, PendingIntent.FLAG_NO_CREATE)?.let { am(ctx).cancel(it); it.cancel() }
+    }
+
+    /** Once a day at 10:00: courses that are about to end. Does not need to be exact. */
+    fun scheduleDaily(ctx: Context) {
+        val zone = java.time.ZoneId.systemDefault()
+        var next = java.time.LocalDate.now().atTime(10, 0).atZone(zone)
+        if (!next.isAfter(java.time.ZonedDateTime.now(zone))) next = next.plusDays(1)
+        val pi = PendingIntent.getBroadcast(
+            ctx, 1, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_DAILY),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        am(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), pi)
+    }
 }

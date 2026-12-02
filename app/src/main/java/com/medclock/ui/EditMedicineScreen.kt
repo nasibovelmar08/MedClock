@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.runtime.collectAsState
+import com.medclock.data.Anchors
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -118,6 +121,16 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
     var stockText by rememberSaveable { mutableStateOf("") }
     var perDoseText by rememberSaveable { mutableStateOf("1") }
     var thresholdText by rememberSaveable { mutableStateOf("5") }
+    var asNeeded by rememberSaveable { mutableStateOf(false) }
+    var minInterval by rememberSaveable { mutableStateOf(0) }
+    var maxPerDay by rememberSaveable { mutableStateOf(0) }
+    var anchorsStr by rememberSaveable { mutableStateOf("BREAKFAST:0") }
+    var stepsStr by rememberSaveable { mutableStateOf("") }
+    var spacingStr by rememberSaveable { mutableStateOf("") }
+    var stepDateFor by remember { mutableStateOf<Int?>(null) }
+    val profileId = com.medclock.data.ProfileState.current
+    val allActive by remember { App.db.medicines().observeActive() }.collectAsState(initial = emptyList())
+    val otherMeds = allActive.filter { it.id != id && it.profileId == profileId && !it.asNeeded }
 
     var ocrChooser by remember { mutableStateOf(false) }
     var ocrBusy by remember { mutableStateOf(false) }
@@ -147,6 +160,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                 stockText = m.stock?.let { Stock.format(it) } ?: ""
                 perDoseText = Stock.format(m.stockPerDose)
                 thresholdText = Stock.format(m.lowStockThreshold)
+                asNeeded = m.asNeeded; minInterval = m.minIntervalHours; maxPerDay = m.maxPerDay
+                if (m.anchors.isNotBlank()) anchorsStr = m.anchors
+                stepsStr = m.doseSteps; spacingStr = m.spacing
             }
             loaded = true
         }
@@ -218,8 +234,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
             trackStock && (stockValue == null || stockValue < 0) -> ctx.getString(R.string.err_stock)
             trackStock && (perDose == null || perDose <= 0) -> ctx.getString(R.string.err_per_dose)
             trackStock && (threshold == null || threshold < 0) -> ctx.getString(R.string.err_threshold)
-            type == Medicine.TYPE_TIMES && timeList.isEmpty() -> ctx.getString(R.string.err_times)
-            daysMask == 0 -> ctx.getString(R.string.err_days)
+            !asNeeded && type == Medicine.TYPE_TIMES && timeList.isEmpty() -> ctx.getString(R.string.err_times)
+            !asNeeded && type == Medicine.TYPE_ANCHOR && Anchors.parse(anchorsStr).isEmpty() -> ctx.getString(R.string.err_times)
+            !asNeeded && daysMask == 0 -> ctx.getString(R.string.err_days)
             hasEnd && endDate < startDate -> ctx.getString(R.string.err_dates)
             else -> null
         }
@@ -232,7 +249,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
             withContext(Dispatchers.IO) {
                 val dao = App.db.medicines()
                 val existing = if (isNew) null else dao.get(id)
-                val base = existing ?: Medicine(name = name.trim())
+                val base = existing ?: Medicine(name = name.trim(), profileId = profileId)
                 val m = base.copy(
                     name = name.trim(),
                     dose = dose.trim(),
@@ -252,6 +269,12 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                     // A refill above the warning level re-arms the warning
                     lowStockWarned = trackStock && stockValue != null && threshold != null &&
                         stockValue <= threshold && base.lowStockWarned,
+                    asNeeded = asNeeded,
+                    minIntervalHours = minInterval,
+                    maxPerDay = maxPerDay,
+                    anchors = anchorsStr,
+                    doseSteps = stepsStr,
+                    spacing = spacingStr,
                 )
                 DoseActions.saveMedicine(ctx.applicationContext, m)
                 if (existing?.photoPath != null && existing.photoPath != photoPath) PhotoStore.delete(existing.photoPath)
@@ -330,71 +353,157 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
 
             HorizontalDivider()
             Section(stringResource(R.string.sec_when))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = type == Medicine.TYPE_TIMES,
-                    onClick = { type = Medicine.TYPE_TIMES },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text(stringResource(R.string.mode_times)) }
-                SegmentedButton(
-                    selected = type == Medicine.TYPE_INTERVAL,
-                    onClick = { type = Medicine.TYPE_INTERVAL },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text(stringResource(R.string.mode_interval)) }
-            }
-
-            if (type == Medicine.TYPE_TIMES) {
-                val list = Schedule.parseTimes(times)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    list.forEach { t ->
-                        InputChip(
-                            selected = false,
-                            onClick = { times = Schedule.formatTimes(list - t) },
-                            label = { Text(t.format(Schedule.HHMM)) },
-                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp)) },
-                        )
-                    }
-                    AssistChip(
-                        onClick = { timeDialog = "add" },
-                        label = { Text(stringResource(R.string.add_time)) },
-                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.prn_label), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.prn_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
-                Text(stringResource(R.string.interval), style = MaterialTheme.typography.bodyMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    INTERVALS.forEach { h ->
-                        FilterChip(selected = intervalHours == h, onClick = { intervalHours = h }, label = { Text(stringResource(R.string.hours_short, h)) })
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.first_dose_at) + " ", style = MaterialTheme.typography.bodyLarge)
-                    OutlinedButton(onClick = { timeDialog = "interval" }) { Text(intervalStart) }
-                }
-                val start = Schedule.parseTime(intervalStart) ?: LocalTime.of(8, 0)
-                Text(
-                    stringResource(R.string.doses_list, Schedule.intervalTimes(start, intervalHours).joinToString(", ") { it.format(Schedule.HHMM) }),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Switch(checked = asNeeded, onCheckedChange = { asNeeded = it })
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.every_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(
-                    checked = daysMask == Medicine.ALL_DAYS,
-                    onCheckedChange = { daysMask = if (it) Medicine.ALL_DAYS else 0b0011111 },
-                )
-            }
-            if (daysMask != Medicine.ALL_DAYS) {
+            if (asNeeded) {
+                Text(stringResource(R.string.prn_min_interval), style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (0..6).forEach { i ->
-                        val bit = 1 shl i
+                    listOf(0, 2, 4, 6, 8, 12, 24).forEach { h ->
                         FilterChip(
-                            selected = daysMask and bit != 0,
-                            onClick = { daysMask = daysMask xor bit },
-                            label = { Text(Schedule.dayName(ctx, i)) },
+                            selected = minInterval == h,
+                            onClick = { minInterval = h },
+                            label = { Text(if (h == 0) stringResource(R.string.prn_no_limit) else stringResource(R.string.hours_short, h)) },
                         )
+                    }
+                }
+                Text(stringResource(R.string.prn_max_day), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 1, 2, 3, 4, 6, 8).forEach { n ->
+                        FilterChip(
+                            selected = maxPerDay == n,
+                            onClick = { maxPerDay = n },
+                            label = { Text(if (n == 0) stringResource(R.string.prn_no_limit) else n.toString()) },
+                        )
+                    }
+                }
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = type == Medicine.TYPE_TIMES, onClick = { type = Medicine.TYPE_TIMES }, label = { Text(stringResource(R.string.mode_times)) })
+                    FilterChip(selected = type == Medicine.TYPE_INTERVAL, onClick = { type = Medicine.TYPE_INTERVAL }, label = { Text(stringResource(R.string.mode_interval)) })
+                    FilterChip(selected = type == Medicine.TYPE_ANCHOR, onClick = { type = Medicine.TYPE_ANCHOR }, label = { Text(stringResource(R.string.mode_anchor)) })
+                }
+
+                when (type) {
+                    Medicine.TYPE_TIMES -> {
+                        val list = Schedule.parseTimes(times)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            list.forEach { t ->
+                                InputChip(
+                                    selected = false,
+                                    onClick = { times = Schedule.formatTimes(list - t) },
+                                    label = { Text(t.format(Schedule.HHMM)) },
+                                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp)) },
+                                )
+                            }
+                            AssistChip(
+                                onClick = { timeDialog = "add" },
+                                label = { Text(stringResource(R.string.add_time)) },
+                                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            )
+                        }
+                    }
+                    Medicine.TYPE_INTERVAL -> {
+                        Text(stringResource(R.string.interval), style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            INTERVALS.forEach { h ->
+                                FilterChip(selected = intervalHours == h, onClick = { intervalHours = h }, label = { Text(stringResource(R.string.hours_short, h)) })
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.first_dose_at) + " ", style = MaterialTheme.typography.bodyLarge)
+                            OutlinedButton(onClick = { timeDialog = "interval" }) { Text(intervalStart) }
+                        }
+                        val start = Schedule.parseTime(intervalStart) ?: LocalTime.of(8, 0)
+                        Text(
+                            stringResource(R.string.doses_list, Schedule.intervalTimes(start, intervalHours).joinToString(", ") { it.format(Schedule.HHMM) }),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    else -> {
+                        Text(
+                            stringResource(R.string.anchor_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val entries = Anchors.parse(anchorsStr)
+                        entries.forEachIndexed { i, (a, o) ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            Anchors.describe(ctx, a, o) + " · " + Anchors.timeOf(a, o).format(Schedule.HHMM),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IconButton(onClick = { anchorsStr = Anchors.format(entries.filterIndexed { j, _ -> j != i }) }) {
+                                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove))
+                                        }
+                                    }
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Anchors.ALL.forEach { key ->
+                                            FilterChip(
+                                                selected = a == key,
+                                                onClick = { anchorsStr = Anchors.format(entries.mapIndexed { j, e -> if (j == i) key to e.second else e }) },
+                                                label = { Text(Anchors.label(ctx, key)) },
+                                            )
+                                        }
+                                    }
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Anchors.OFFSETS.forEach { off ->
+                                            FilterChip(
+                                                selected = o == off,
+                                                onClick = { anchorsStr = Anchors.format(entries.mapIndexed { j, e -> if (j == i) e.first to off else e }) },
+                                                label = {
+                                                    Text(
+                                                        when {
+                                                            off == 0 -> stringResource(R.string.anchor_offset_at)
+                                                            off < 0 -> "−" + Anchors.offsetText(ctx, -off)
+                                                            else -> "+" + Anchors.offsetText(ctx, off)
+                                                        },
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        AssistChip(
+                            onClick = { anchorsStr = Anchors.format(entries + (Anchors.BREAKFAST to 0)) },
+                            label = { Text(stringResource(R.string.anchor_add)) },
+                            leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.every_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = daysMask == Medicine.ALL_DAYS,
+                        onCheckedChange = { daysMask = if (it) Medicine.ALL_DAYS else 0b0011111 },
+                    )
+                }
+                if (daysMask != Medicine.ALL_DAYS) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (0..6).forEach { i ->
+                            val bit = 1 shl i
+                            FilterChip(
+                                selected = daysMask and bit != 0,
+                                onClick = { daysMask = daysMask xor bit },
+                                label = { Text(Schedule.dayName(ctx, i)) },
+                            )
+                        }
                     }
                 }
             }
@@ -421,6 +530,69 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                             onClick = { endDate = startDate + d - 1 },
                             label = { Text(stringResource(R.string.days_short, d)) },
                         )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+            Section(stringResource(R.string.sec_steps))
+            Text(
+                stringResource(R.string.steps_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val steps = Schedule.parseSteps(stepsStr)
+            steps.forEachIndexed { i, (day, text) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { stepDateFor = i }) {
+                        Text(stringResource(R.string.steps_from, LocalDate.ofEpochDay(day).format(DATE)))
+                    }
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { v -> stepsStr = Schedule.formatSteps(steps.mapIndexed { j, s -> if (j == i) s.first to v else s }) },
+                        label = { Text(stringResource(R.string.f_dose)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { stepsStr = Schedule.formatSteps(steps.filterIndexed { j, _ -> j != i }) }) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove))
+                    }
+                }
+            }
+            AssistChip(
+                onClick = {
+                    val lastDay = steps.lastOrNull()?.first ?: startDate
+                    // A new step starts a week later and copies the dose, ready to be edited
+                    stepsStr = Schedule.formatSteps(steps + ((lastDay + 7) to (steps.lastOrNull()?.second ?: dose).ifBlank { "?" }))
+                },
+                label = { Text(stringResource(R.string.steps_add)) },
+                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+
+            if (otherMeds.isNotEmpty()) {
+                HorizontalDivider()
+                Section(stringResource(R.string.sec_spacing))
+                Text(
+                    stringResource(R.string.spacing_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val rules = com.medclock.data.Interactions.parseUser(spacingStr)
+                otherMeds.forEach { other ->
+                    val current = rules.firstOrNull { it.first == other.id }?.second ?: 0
+                    Text(other.name, style = MaterialTheme.typography.bodyLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(0, 1, 2, 4, 6).forEach { h ->
+                            FilterChip(
+                                selected = current == h,
+                                onClick = {
+                                    spacingStr = com.medclock.data.Interactions.formatUser(
+                                        rules.filter { it.first != other.id } + (other.id to h),
+                                    )
+                                },
+                                label = { Text(if (h == 0) stringResource(R.string.spacing_none) else stringResource(R.string.spacing_hours, h)) },
+                            )
+                        }
                     }
                 }
             }
@@ -530,6 +702,15 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
             if (mode == "interval") intervalStart = t.format(Schedule.HHMM)
             else times = Schedule.formatTimes(Schedule.parseTimes(times) + t)
             timeDialog = null
+        }
+    }
+
+    stepDateFor?.let { i ->
+        val steps = Schedule.parseSteps(stepsStr)
+        val initial = LocalDate.ofEpochDay(steps.getOrNull(i)?.first ?: startDate)
+        DatePickDialog(initial, onDismiss = { stepDateFor = null }) { d ->
+            stepsStr = Schedule.formatSteps(steps.mapIndexed { j, s -> if (j == i) d.toEpochDay() to s.second else s })
+            stepDateFor = null
         }
     }
 

@@ -56,6 +56,62 @@ object Notifier {
     }
 
     const val CHANNEL_STOCK = "stock_v1"
+    const val CHANNEL_VISITS = "visits_v1"
+
+    private fun createVisitChannel(ctx: Context) {
+        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_VISITS, ctx.getString(R.string.ch_visits), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = ctx.getString(R.string.ch_visits_desc)
+            },
+        )
+    }
+
+    private fun openAppPi(ctx: Context, code: Int): PendingIntent = PendingIntent.getActivity(
+        ctx, code, Intent(ctx, com.medclock.ui.MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    fun showVisit(base: Context, a: com.medclock.data.Appointment, profileName: String?) {
+        val ctx = Lang.wrap(base)
+        if (!canPost(ctx)) return
+        createVisitChannel(ctx)
+        val whenText = java.time.Instant.ofEpochMilli(a.time).atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))
+        val kind = ctx.getString(if (a.kind == com.medclock.data.Appointment.TEST) R.string.visit_test else R.string.visit_doctor)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_VISITS)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle((profileName?.let { "$it: " } ?: "") + "$kind · ${a.title}")
+            .setContentText(listOf(whenText, a.note).filter { it.isNotBlank() }.joinToString(" · "))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(openAppPi(ctx, 3))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify("visit", a.id.toInt(), n)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    fun showCourseEnding(base: Context, med: Medicine, profileName: String?) {
+        val ctx = Lang.wrap(base)
+        if (!canPost(ctx)) return
+        val end = med.endDate ?: return
+        val date = java.time.LocalDate.ofEpochDay(end).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        createVisitChannel(ctx)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_VISITS)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle((profileName?.let { "$it: " } ?: "") + ctx.getString(R.string.course_end_title, med.name))
+            .setContentText(ctx.getString(R.string.course_end_text, date))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(ctx.getString(R.string.course_end_text, date)))
+            .setContentIntent(openAppPi(ctx, 4))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify("course", med.id.toInt(), n)
+        } catch (_: SecurityException) {
+        }
+    }
 
     fun showLowStock(base: Context, med: Medicine) {
         val ctx = Lang.wrap(base)
@@ -93,20 +149,21 @@ object Notifier {
         )
     }
 
-    fun showDose(base: Context, log: DoseLog, med: Medicine) {
+    fun showDose(base: Context, log: DoseLog, med: Medicine, profileName: String? = null) {
         val ctx = Lang.wrap(base)
         if (!canPost(ctx)) return
-        val details = listOf(med.dose, med.note).filter { it.isNotBlank() }.joinToString(" · ")
+        val doseText = Schedule.doseOn(med, Schedule.toDate(log.scheduledAt))
+        val details = listOf(doseText, med.note).filter { it.isNotBlank() }.joinToString(" · ")
         val time = Schedule.timeText(log.scheduledAt)
         val open = reminderPi(ctx, log.id)
         val builder = NotificationCompat.Builder(ctx, CHANNEL_DOSES)
             .setSmallIcon(R.drawable.ic_stat_pill)
-            .setContentTitle(ctx.getString(R.string.n_title, med.name))
+            .setContentTitle((profileName?.let { "$it: " } ?: "") + ctx.getString(R.string.n_title, med.name))
             .setContentText(if (details.isBlank()) ctx.getString(R.string.n_at, time) else "$details · $time")
             .setStyle(NotificationCompat.BigTextStyle().bigText(
                 buildString {
                     append(ctx.getString(R.string.n_at, time))
-                    if (med.dose.isNotBlank()) append("\n").append(med.dose)
+                    if (doseText.isNotBlank()) append("\n").append(doseText)
                     if (med.note.isNotBlank()) append("\n").append(med.note)
                     if (log.renotifyCount > 0) append("\n").append(ctx.getString(R.string.n_repeat))
                 },

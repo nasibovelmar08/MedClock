@@ -1,6 +1,6 @@
 name: Build APK
 
-# Every push to main: a test build (MedClock-test-apk in the run's Artifacts).
+# Every push to main: a check build, MedClock-<version>.apk in the run's Artifacts.
 # A pushed tag (for example 1.0.5): a release build signed with the permanent key
 # from GitHub Secrets, published as a GitHub Release.
 on:
@@ -17,14 +17,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Download OCR language models (Russian, Azerbaijani, English)
         run: |
@@ -61,9 +61,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          # Branch builds also build an unsigned release, so a tag never meets a surprise
-          if [ "${{ github.ref_type }}" = "tag" ]; then TASK=assembleRelease; else TASK="assembleDebug assembleRelease"; fi
-          if ! ./gradlew $TASK --no-daemon 2>&1 | tee build.log; then
+          if ! ./gradlew assembleRelease --no-daemon 2>&1 | tee build.log; then
             # Show compiler errors as annotations on the run page
             grep -E "^e: |error:|What went wrong" -A2 build.log | head -40 | while IFS= read -r line; do
               echo "::error::${line}"
@@ -71,19 +69,21 @@ jobs:
             exit 1
           fi
 
+      # The APK is always named after the app version, for example MedClock-1.0.7.apk.
+      # A build from main is the same signed app as the release, so it installs over it.
       - name: Name the APK
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            NAME="MedClock-${{ github.ref_name }}.apk"
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          if [ "${{ github.ref_type }}" = "tag" ]; then VERSION="${{ github.ref_name }}"; fi
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            NAME="MedClock-$VERSION.apk"
             cp app/build/outputs/apk/release/app-release.apk "$NAME"
-            ARTIFACT="MedClock-${{ github.ref_name }}"
           else
-            NAME="MedClock-test.apk"
-            cp app/build/outputs/apk/debug/app-debug.apk "$NAME"
-            ARTIFACT="MedClock-test-apk"
+            NAME="MedClock-$VERSION-unsigned.apk"
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$NAME"
           fi
           echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
-          echo "ARTIFACT_NAME=$ARTIFACT" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=${NAME%.apk}" >> "$GITHUB_ENV"
 
       - name: Check the release signature
         if: env.MEDCLOCK_KEYSTORE_FILE != ''
@@ -92,7 +92,7 @@ jobs:
           CERT=$("$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "SHA-256")
           echo "::notice::Release APK signed with the MedClock key. $CERT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.APK_NAME }}

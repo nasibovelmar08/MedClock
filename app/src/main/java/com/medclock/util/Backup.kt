@@ -8,6 +8,12 @@ import com.medclock.R
 import com.medclock.alarm.DoseActions
 import com.medclock.data.DoseLog
 import com.medclock.data.Medicine
+import com.medclock.data.Anchors
+import com.medclock.data.Appointment
+import com.medclock.data.HealthEntry
+import com.medclock.data.Profile
+import com.medclock.data.ProfileState
+import com.medclock.data.Schedule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -47,7 +53,71 @@ object Backup {
         put("stockPerDose", m.stockPerDose)
         put("lowStockThreshold", m.lowStockThreshold)
         put("lowStockWarned", m.lowStockWarned)
+        put("profileId", m.profileId)
+        put("asNeeded", m.asNeeded)
+        put("minIntervalHours", m.minIntervalHours)
+        put("maxPerDay", m.maxPerDay)
+        put("doseSteps", m.doseSteps)
+        put("anchors", m.anchors)
+        put("spacing", m.spacing)
     }
+
+    private fun profileToJson(p: Profile) = JSONObject().apply {
+        put("id", p.id)
+        put("name", p.name)
+        put("color", p.color)
+    }
+
+    private fun profileFromJson(o: JSONObject) = Profile(
+        id = o.getLong("id"),
+        name = o.optString("name", ""),
+        color = o.optInt("color", 0),
+    )
+
+    private fun healthToJson(e: HealthEntry) = JSONObject().apply {
+        put("id", e.id)
+        put("profileId", e.profileId)
+        put("time", e.time)
+        put("type", e.type)
+        put("v1", e.v1 ?: JSONObject.NULL)
+        put("v2", e.v2 ?: JSONObject.NULL)
+        put("note", e.note)
+    }
+
+    private fun healthFromJson(o: JSONObject) = HealthEntry(
+        id = o.getLong("id"),
+        profileId = o.optLong("profileId", 1L),
+        time = o.getLong("time"),
+        type = o.optString("type", HealthEntry.SIDE),
+        v1 = o.optNullableDouble("v1"),
+        v2 = o.optNullableDouble("v2"),
+        note = o.optString("note", ""),
+    )
+
+    private fun visitToJson(a: Appointment) = JSONObject().apply {
+        put("id", a.id)
+        put("profileId", a.profileId)
+        put("time", a.time)
+        put("kind", a.kind)
+        put("title", a.title)
+        put("note", a.note)
+        put("remindMinutes", a.remindMinutes)
+        put("done", a.done)
+    }
+
+    private fun visitFromJson(o: JSONObject) = Appointment(
+        id = o.getLong("id"),
+        profileId = o.optLong("profileId", 1L),
+        time = o.getLong("time"),
+        kind = o.optString("kind", Appointment.VISIT),
+        title = o.optString("title", ""),
+        note = o.optString("note", ""),
+        remindMinutes = o.optInt("remindMinutes", 60),
+        done = o.optBoolean("done", false),
+    )
+
+    private fun <T> JSONArray?.mapObjects(f: (JSONObject) -> T): List<T> =
+        if (this == null) emptyList() else (0 until length()).map { f(getJSONObject(it)) }
 
     private fun medFromJson(o: JSONObject, photoDir: File) = Medicine(
         id = o.getLong("id"),
@@ -70,6 +140,13 @@ object Backup {
         stockPerDose = o.optDouble("stockPerDose", 1.0),
         lowStockThreshold = o.optDouble("lowStockThreshold", 5.0),
         lowStockWarned = o.optBoolean("lowStockWarned", false),
+        profileId = o.optLong("profileId", 1L),
+        asNeeded = o.optBoolean("asNeeded", false),
+        minIntervalHours = o.optInt("minIntervalHours", 0),
+        maxPerDay = o.optInt("maxPerDay", 0),
+        doseSteps = o.optString("doseSteps", ""),
+        anchors = o.optString("anchors", ""),
+        spacing = o.optString("spacing", ""),
     )
 
     private fun logToJson(l: DoseLog) = JSONObject().apply {
@@ -100,9 +177,13 @@ object Backup {
             put("settings", JSONObject().apply {
                 put("renotifyMinutes", Prefs.renotifyMinutes(ctx))
                 put("maxRepeats", Prefs.maxRepeats(ctx))
+                put("anchors", JSONObject().apply { Anchors.all().forEach { (k, v) -> put(k, v) } })
             })
             put("medicines", JSONArray().apply { meds.forEach { put(medToJson(it)) } })
             put("logs", JSONArray().apply { logs.forEach { put(logToJson(it)) } })
+            put("profiles", JSONArray().apply { App.db.profiles().getAll().forEach { put(profileToJson(it)) } })
+            put("health", JSONArray().apply { App.db.health().getAll().forEach { put(healthToJson(it)) } })
+            put("visits", JSONArray().apply { App.db.appointments().getAll().forEach { put(visitToJson(it)) } })
         }
         val out = ctx.contentResolver.openOutputStream(uri) ?: error(Lang.wrap(ctx).getString(R.string.err_open_file))
         ZipOutputStream(out).use { zip ->
@@ -149,17 +230,35 @@ object Backup {
         val ids = meds.map { it.id }.toSet()
         val logs = (0 until logsJson.length()).map { logFromJson(logsJson.getJSONObject(it)) }.filter { it.medicineId in ids }
 
+        // Backups from before 1.0.7 have no profiles: everything goes to profile 1
+        val profiles = root.optJSONArray("profiles").mapObjects { profileFromJson(it) }
+            .ifEmpty { listOf(Profile(id = 1, name = "")) }
+        val health = root.optJSONArray("health").mapObjects { healthFromJson(it) }
+        val visits = root.optJSONArray("visits").mapObjects { visitFromJson(it) }
+
         DoseActions.cancelAll(ctx)
         val db = App.db
         db.withTransaction {
             db.logs().deleteAll()
             db.medicines().deleteAll()
+            db.health().deleteAll()
+            db.appointments().deleteAll()
+            db.profiles().deleteAll()
+            db.profiles().insertAll(profiles)
             db.medicines().insertAll(meds)
             db.logs().insertAll(logs)
+            db.health().insertAll(health)
+            db.appointments().insertAll(visits)
         }
+        if (profiles.none { it.id == ProfileState.current }) ProfileState.set(ctx, profiles.first().id)
         root.optJSONObject("settings")?.let { s ->
             if (s.has("renotifyMinutes")) Prefs.setRenotifyMinutes(ctx, s.getInt("renotifyMinutes"))
             if (s.has("maxRepeats")) Prefs.setMaxRepeats(ctx, s.getInt("maxRepeats"))
+            s.optJSONObject("anchors")?.let { a ->
+                for (key in Anchors.ALL) {
+                    Schedule.parseTime(a.optString(key, ""))?.let { Anchors.set(ctx, key, it) }
+                }
+            }
         }
         DoseActions.rescheduleAll(ctx)
         return Result(meds.size, logs.size)

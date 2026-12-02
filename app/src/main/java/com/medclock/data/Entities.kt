@@ -13,7 +13,7 @@ data class Medicine(
     val form: String = "Таблетка",
     val note: String = "",
     val photoPath: String? = null,
-    /** TIMES = fixed times of day, INTERVAL = every N hours from a start time */
+    /** TIMES = fixed times of day, INTERVAL = every N hours, ANCHOR = tied to meals and sleep */
     val scheduleType: String = TYPE_TIMES,
     /** Comma separated "HH:mm" list, used for TYPE_TIMES */
     val times: String = "08:00",
@@ -35,10 +35,25 @@ data class Medicine(
     val lowStockThreshold: Double = 5.0,
     /** A low stock warning was already shown for the current stock */
     val lowStockWarned: Boolean = false,
+    // --- 1.0.7 ---
+    val profileId: Long = 1,
+    /** Taken only when needed: no schedule, no reminders */
+    val asNeeded: Boolean = false,
+    /** For as-needed: hours to wait between doses, 0 = no limit */
+    val minIntervalHours: Int = 0,
+    /** For as-needed: doses a day at most, 0 = no limit */
+    val maxPerDay: Int = 0,
+    /** Dose changes over time: "epochDay|dose;epochDay|dose" */
+    val doseSteps: String = "",
+    /** For TYPE_ANCHOR: "BREAKFAST:-30,DINNER:0" (minutes from the meal / sleep time) */
+    val anchors: String = "",
+    /** Spacing rules set by the person: "otherMedicineId:hours,..." */
+    val spacing: String = "",
 ) {
     companion object {
         const val TYPE_TIMES = "TIMES"
         const val TYPE_INTERVAL = "INTERVAL"
+        const val TYPE_ANCHOR = "ANCHOR"
         const val ALL_DAYS = 0b1111111
     }
 }
@@ -60,5 +75,55 @@ data class DoseLog(
         const val TAKEN = "TAKEN"
         const val SKIPPED = "SKIPPED"
         const val MISSED = "MISSED"
+    }
+}
+
+/** A person whose medicines are kept on this phone. Profile 1 always exists. */
+@Entity(tableName = "profiles")
+data class Profile(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Empty for the first profile: shown as "Me" in the chosen language */
+    val name: String = "",
+    val color: Int = 0,
+)
+
+/** A health diary record: blood pressure, sugar, temperature, pulse, weight or a note. */
+@Entity(tableName = "health_entries", indices = [Index("profileId"), Index("time")])
+data class HealthEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val time: Long,
+    val type: String,
+    val v1: Double? = null,
+    val v2: Double? = null,
+    val note: String = "",
+) {
+    companion object {
+        const val BP = "BP"
+        const val SUGAR = "SUGAR"
+        const val TEMP = "TEMP"
+        const val PULSE = "PULSE"
+        const val WEIGHT = "WEIGHT"
+        const val SIDE = "SIDE"
+        val TYPES = listOf(BP, SUGAR, TEMP, PULSE, WEIGHT, SIDE)
+    }
+}
+
+/** A doctor visit or a medical test. */
+@Entity(tableName = "appointments", indices = [Index("profileId"), Index("time")])
+data class Appointment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val profileId: Long,
+    val time: Long,
+    val kind: String = VISIT,
+    val title: String,
+    val note: String = "",
+    /** Remind this many minutes before; 0 = no reminder */
+    val remindMinutes: Int = 60,
+    val done: Boolean = false,
+) {
+    companion object {
+        const val VISIT = "VISIT"
+        const val TEST = "TEST"
     }
 }

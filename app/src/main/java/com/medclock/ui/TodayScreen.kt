@@ -96,17 +96,34 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
         ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    val meds = medsState
+    val profileId = com.medclock.data.ProfileState.current
+    val meds = medsState?.filter { it.profileId == profileId }
     val nowForState = maxOf(now, resumedAt)
     val items = remember(meds, logs, nowForState) {
         if (meds == null) emptyList() else Doses.forDay(today, meds, logs, nowForState)
     }
+    val prnMeds = meds?.filter { it.archivedAt == null && it.asNeeded }.orEmpty()
+    val spacingWarnings = remember(meds, today) {
+        if (meds == null) emptyList() else com.medclock.data.Interactions.warnings(ctx, meds, today)
+    }
+    var prnAsk by remember { mutableStateOf<Pair<Medicine, Long>?>(null) }
 
     fun mark(item: DoseItem, status: String) = scope.launch(Dispatchers.IO) {
         DoseActions.markOccurrence(ctx.applicationContext, item.medicine.id, item.time, status)
     }
 
     fun undo(item: DoseItem) = scope.launch(Dispatchers.IO) { DoseActions.undo(ctx.applicationContext, item.medicine.id, item.time) }
+
+    /** "Taken now" for an as-needed medicine: warn when it is too early or over the daily limit. */
+    fun takeNow(m: Medicine) {
+        scope.launch {
+            val next = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                DoseActions.prnNextAllowed(m, DoseActions.prnStatus(m.id))
+            }
+            if (next != null) prnAsk = m to next
+            else kotlinx.coroutines.withContext(Dispatchers.IO) { DoseActions.takeNow(ctx.applicationContext, m.id) }
+        }
+    }
 
     Scaffold(contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { p ->
         LazyColumn(
@@ -124,10 +141,12 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
             if (problems) item { WarningCard(onSettings) }
             val low = meds?.filter { it.archivedAt == null && com.medclock.data.Stock.isLow(it) } ?: emptyList()
             if (low.isNotEmpty()) item { LowStockCard(low) }
+            if (spacingWarnings.isNotEmpty()) item { SpacingCard(spacingWarnings) }
+            val planned = items.filter { !it.medicine.asNeeded }
             when {
                 meds == null -> Unit
                 meds.none { it.archivedAt == null } && items.isEmpty() -> item { EmptyState(onAdd) }
-                items.isEmpty() -> item {
+                planned.isEmpty() && prnMeds.isEmpty() -> item {
                     Text(
                         stringResource(R.string.today_empty_day),
                         style = MaterialTheme.typography.bodyLarge,
@@ -135,7 +154,7 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
                     )
                 }
                 else -> {
-                    item { ProgressCard(items) }
+                    if (planned.isNotEmpty()) item { ProgressCard(items) }
                     items(items, key = { "${it.medicine.id}_${it.time}" }) { item ->
                         DoseCard(
                             item = item,
@@ -146,6 +165,79 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
                     }
                 }
             }
+            if (prnMeds.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.prn_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(prnMeds, key = { "prn_${it.id}" }) { m -> PrnCard(m) { takeNow(m) } }
+            }
+        }
+    }
+
+    prnAsk?.let { (m, next) ->
+        val nextDate = Schedule.toDate(next)
+        val whenText = if (nextDate == today) Schedule.timeText(next)
+        else nextDate.format(DateTimeFormatter.ofPattern("dd.MM")) + " " + Schedule.timeText(next)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { prnAsk = null },
+            title = { Text(m.name) },
+            text = { Text(stringResource(R.string.prn_too_early, whenText)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    prnAsk = null
+                    scope.launch(Dispatchers.IO) { DoseActions.takeNow(ctx.applicationContext, m.id) }
+                }) { Text(stringResource(R.string.prn_anyway)) }
+            },
+            dismissButton = { TextButton(onClick = { prnAsk = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun PrnCard(m: Medicine, onTake: () -> Unit) {
+    val ctx = LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            MedPhoto(m.photoPath, m.name, 48.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(m.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOf(Schedule.doseOn(m, java.time.LocalDate.now()), Schedule.summary(ctx, m)).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Button(onClick = onTake) { Text(stringResource(R.string.prn_take_now)) }
+        }
+    }
+}
+
+@Composable
+private fun SpacingCard(warnings: List<String>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.inter_title),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            warnings.forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            Text(
+                stringResource(R.string.inter_disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
     }
 }
@@ -217,12 +309,13 @@ private fun EmptyState(onAdd: () -> Unit) {
 
 @Composable
 private fun ProgressCard(items: List<DoseItem>) {
-    val taken = items.count { it.state == DoseState.TAKEN }
+    val planned = items.filter { !it.medicine.asNeeded }
+    val taken = planned.count { it.state == DoseState.TAKEN }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.progress, taken, items.size), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.progress, taken, planned.size), style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(
-                progress = { if (items.isEmpty()) 0f else taken.toFloat() / items.size },
+                progress = { if (planned.isEmpty()) 0f else taken.toFloat() / planned.size },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -252,7 +345,7 @@ fun DoseCard(item: DoseItem, onTake: (() -> Unit)?, onSkip: (() -> Unit)?, onUnd
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(m.name, style = MaterialTheme.typography.titleMedium)
-                    val details = listOf(m.dose, m.note).filter { it.isNotBlank() }.joinToString(" · ")
+                    val details = listOf(Schedule.doseOn(m, Schedule.toDate(item.time)), m.note).filter { it.isNotBlank() }.joinToString(" · ")
                     if (details.isNotBlank()) {
                         Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

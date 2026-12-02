@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -24,15 +27,18 @@ object MenuState {
     const val TODAY = "today"
     const val MEDS = "meds"
     const val HISTORY = "history"
+    const val DIARY = "diary"
+    const val VISITS = "visits"
 
     const val B_PDF = "pdf"
     const val B_SETTINGS = "settings"
     const val B_TEST = "test"
     const val B_BACKUP = "backup"
     const val B_OCR = "ocr"
+    const val B_PROFILE = "profile"
 
-    private const val TABS_DEFAULT = "today,meds,history"
-    private const val BUTTONS_DEFAULT = "pdf,settings,-test,-backup,-ocr"
+    private const val TABS_DEFAULT = "today,meds,diary,visits,history"
+    private const val BUTTONS_DEFAULT = "profile,pdf,settings,-test,-backup,-ocr"
     const val MIN_TABS = 2
     const val MAX_ICONS = 3
 
@@ -91,6 +97,11 @@ object MenuState {
 
     fun buttons(): List<Pair<String, Boolean>> = parse(buttonsRaw, BUTTONS_DEFAULT)
 
+    fun reset(ctx: Context) {
+        saveTabs(ctx, parse(TABS_DEFAULT, TABS_DEFAULT))
+        saveButtons(ctx, parse(BUTTONS_DEFAULT, BUTTONS_DEFAULT))
+    }
+
     data class Layout(
         val tabs: List<String>,
         val icons: List<String>,
@@ -120,12 +131,16 @@ object MenuState {
     fun tabIcon(id: String): ImageVector = when (id) {
         TODAY -> Icons.Filled.Today
         MEDS -> Icons.Filled.Medication
+        DIARY -> Icons.Filled.MonitorHeart
+        VISITS -> Icons.Filled.EventAvailable
         else -> Icons.AutoMirrored.Filled.EventNote
     }
 
     fun tabLabel(id: String): Int = when (id) {
         TODAY -> R.string.tab_today
         MEDS -> R.string.tab_meds
+        DIARY -> R.string.tab_diary
+        VISITS -> R.string.tab_visits
         else -> R.string.tab_history
     }
 
@@ -134,6 +149,7 @@ object MenuState {
         B_TEST -> Icons.Filled.NotificationsActive
         B_BACKUP -> Icons.Filled.Backup
         B_OCR -> Icons.Filled.DocumentScanner
+        B_PROFILE -> Icons.Filled.AccountCircle
         else -> Icons.Filled.Settings
     }
 
@@ -142,6 +158,7 @@ object MenuState {
         B_TEST -> R.string.s_test
         B_BACKUP -> R.string.backup_title
         B_OCR -> R.string.b_ocr
+        B_PROFILE -> R.string.profiles
         else -> R.string.settings
     }
 }

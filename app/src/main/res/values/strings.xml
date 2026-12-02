@@ -269,4 +269,141 @@
     <string name="phone_fix">Needs turning on: %d</string>
     <string name="backup_summary">Save to a file or restore</string>
     <string name="tips_title">Tips</string>
+
+    <!-- 1.0.7 -->
+    <string name="tab_diary">Diary</string>
+    <string name="tab_visits">Visits</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <string name="prn_label">As needed</string>
+    <string name="prn_hint">No schedule and no reminders: you tap «Taken now» when you take it.</string>
+    <string name="prn_min_interval">Wait between doses at least</string>
+    <string name="prn_min_interval_short">not more often than every %d h</string>
+    <string name="prn_max_day">No more than per day</string>
+    <string name="prn_max_short">up to %d a day</string>
+    <string name="prn_no_limit">No limit</string>
+    <string name="prn_section">As needed</string>
+    <string name="prn_take_now">Taken now</string>
+    <string name="prn_too_early">By your limits the next dose is allowed from %s. Mark it as taken anyway?</string>
+    <string name="prn_anyway">Mark anyway</string>
+
+    <string name="mode_anchor">With meals and sleep</string>
+    <string name="anchor_hint">Times follow your daily routine from Settings: move breakfast and the reminder moves too.</string>
+    <string name="anchor_add">Add a meal or sleep</string>
+    <string name="anchor_wake">Wake up</string>
+    <string name="anchor_breakfast">Breakfast</string>
+    <string name="anchor_lunch">Lunch</string>
+    <string name="anchor_dinner">Dinner</string>
+    <string name="anchor_bed">Bedtime</string>
+    <string name="anchor_at">at %s</string>
+    <string name="anchor_before">%1$s before %2$s</string>
+    <string name="anchor_after">%1$s after %2$s</string>
+    <string name="anchor_offset_at">At the time</string>
+    <string name="routine_title">Daily routine</string>
+    <string name="routine_hint">Medicines tied to meals and sleep use these times.</string>
+
+    <string name="sec_steps">Dose changes over time</string>
+    <string name="steps_hint">For example, a lower dose from a given day. Until the first change the dose above is used.</string>
+    <string name="steps_add">Add a change</string>
+    <string name="steps_from">from %s</string>
+
+    <string name="sec_spacing">Not together with</string>
+    <string name="spacing_hint">Keep a gap between this medicine and others. Well known cases (antacids, iron, calcium, L-thyroxine, some antibiotics) are checked anyway.</string>
+    <string name="spacing_none">No rule</string>
+    <string name="spacing_hours">%d h apart</string>
+    <string name="inter_title">Check the gaps between medicines</string>
+    <string name="inter_warning">%1$s and %2$s: keep at least %3$d h between them</string>
+    <string name="inter_disclaimer">This is a reference hint, not medical advice. Check with your doctor or pharmacist.</string>
+
+    <string name="h_bp">Blood pressure</string>
+    <string name="h_sugar">Blood sugar</string>
+    <string name="h_temp">Temperature</string>
+    <string name="h_pulse">Pulse</string>
+    <string name="h_weight">Weight</string>
+    <string name="h_side">Side effect</string>
+    <string name="h_unit_bp">mmHg</string>
+    <string name="h_unit_sugar">mmol/L</string>
+    <string name="h_unit_pulse">bpm</string>
+    <string name="h_unit_weight">kg</string>
+    <string name="h_systolic">Upper</string>
+    <string name="h_diastolic">Lower</string>
+    <string name="h_side_what">What happened</string>
+    <string name="diary_add">Add a record</string>
+    <string name="diary_delete">Delete the record?</string>
+    <string name="diary_empty_title">The diary is empty</string>
+    <string name="diary_empty_text">Write down blood pressure, sugar, temperature or how you feel. Records go into the PDF report.</string>
+    <string name="r_diary">Health diary</string>
+    <string name="r_profile">Person: %s</string>
+
+    <string name="visit_doctor">Doctor</string>
+    <string name="visit_test">Test</string>
+    <string name="visit_add">New visit</string>
+    <string name="visit_edit">Visit</string>
+    <string name="visit_title_doctor">Doctor or clinic</string>
+    <string name="visit_title_test">Which test</string>
+    <string name="visit_note">Note (address, what to bring)</string>
+    <string name="visit_remind">Remind me</string>
+    <string name="visit_no_remind">No reminder</string>
+    <string name="visit_hours_before">%d h before</string>
+    <string name="visit_days_before">%d d before</string>
+    <string name="visits_upcoming">Upcoming</string>
+    <string name="visits_past">Past</string>
+    <string name="visits_empty_title">No visits yet</string>
+    <string name="visits_empty_text">Add a doctor visit or a test, and the app will remind you in advance.</string>
+    <string name="ch_visits">Visits and courses</string>
+    <string name="ch_visits_desc">Doctor visits, tests and courses that are about to end</string>
+    <string name="course_end_title">Course ends: %s</string>
+    <string name="course_end_text">The last day is %s. If you need a new prescription, book a doctor visit.</string>
+
+    <string name="profiles">Profiles</string>
+    <string name="profiles_hint">Keep medicines of several people on one phone, for example a parent or a child. Reminders come for everyone.</string>
+    <string name="profiles_manage">Manage</string>
+    <string name="profile_me">Me</string>
+    <string name="profile_add">Add a person</string>
+    <string name="profile_edit">Edit the person</string>
+    <string name="profile_cannot_delete">This person still has medicines. Delete them first.</string>
+
+    <string name="lock_title">App lock</string>
+    <string name="lock_pin">Lock with a PIN</string>
+    <string name="lock_hint">Reminders on the lock screen still show the medicine name.</string>
+    <string name="lock_change_pin">Change PIN</string>
+    <string name="lock_biometric">Fingerprint or face</string>
+    <string name="lock_after">Lock again after</string>
+    <string name="lock_now">At once</string>
+    <string name="lock_forgot">A forgotten PIN cannot be recovered: only clearing the app data helps. Make a backup first.</string>
+    <string name="lock_set_pin">New PIN</string>
+    <string name="lock_pin_new">PIN</string>
+    <string name="lock_pin_repeat">Repeat the PIN</string>
+    <string name="lock_pin_rules">4 to 8 digits</string>
+    <string name="lock_enter_pin">Enter the PIN</string>
+    <string name="lock_wrong">Wrong PIN</string>
+    <string name="lock_use_pin">Use the PIN</string>
+
+    <!-- Settings like MyWallet -->
+    <string name="s_lang_theme">Language and theme</string>
+    <string name="profile_current">Shown now</string>
+    <string name="profile_switch">Show this person</string>
+    <string name="menu_reset">Reset the menu</string>
+    <string name="menu_reset_hint">Tabs and top buttons as they were at first</string>
+    <string name="menu_reset_q">Return the bottom bar and the top buttons to how they were at first?</string>
+    <string name="menu_reset_do">Reset</string>
+    <string name="done">Done</string>
+    <string name="lock_after_min">after %d min</string>
+    <string name="sec_pin">PIN</string>
+    <string name="sec_pin_finger">PIN · fingerprint</string>
+    <string name="lock_enable">Turn on the lock</string>
+    <string name="lock_no_biometric">No fingerprint or face set up on this phone</string>
+    <string name="lock_disable">Turn off the lock</string>
+    <string name="lock_pin_current">Current PIN</string>
+    <string name="lock_turn_off">Turn off</string>
+    <string name="about">About the app</string>
+    <string name="whats_new">What is new</string>
+    <string name="cl_107">Profiles for several people, health diary, doctor visits and tests, medicines taken as needed, dose changes over time, reminders tied to meals and sleep, spacing between medicines, app lock with a PIN or fingerprint, Material You theme.</string>
+    <string name="cl_106">Settings sections that open one at a time.</string>
+    <string name="cl_105">New menu: swipeable tabs, top buttons and «⋮». Releases are signed with a permanent key.</string>
+    <string name="cl_104">Russian, Azerbaijani and English.</string>
+    <string name="cl_103">Pill stock, home screen widget, PDF report for the doctor, reading a prescription from a photo, backup.</string>
+    <string name="cl_102">Medicine reminders with «Taken», «Snooze» and «Skip», today screen and history.</string>
 </resources>

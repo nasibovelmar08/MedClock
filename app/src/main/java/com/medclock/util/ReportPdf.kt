@@ -128,7 +128,11 @@ object ReportPdf {
         val dayFmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", loc)
         val today = LocalDate.now()
         val from = today.minusDays((days - 1).toLong())
-        val meds = App.db.medicines().getAll()
+        val profileId = com.medclock.data.ProfileState.current
+        val meds = App.db.medicines().getAll().filter { it.profileId == profileId }
+        val diary = App.db.health().getRange(profileId, Schedule.dayStart(from), Schedule.dayStart(today.plusDays(1)))
+        val profiles = App.db.profiles().getAll()
+        val profileName = if (profiles.size > 1) com.medclock.data.ProfileState.displayName(ctx, profiles.firstOrNull { it.id == profileId }) else null
         val logs = App.db.logs().getRange(Schedule.dayStart(from), Schedule.dayStart(today.plusDays(1)))
         val now = System.currentTimeMillis()
         val byDay = (0 until days).map { from.plusDays(it.toLong()) }
@@ -138,10 +142,13 @@ object ReportPdf {
         val doc = PdfDocument()
         val w = Writer(doc, ctx)
         w.text(ctx.getString(R.string.r_title), size = 18f, bold = true, gapAfter = 8f)
+        if (profileName != null) w.text(ctx.getString(R.string.r_profile, profileName), bold = true)
         w.text(ctx.getString(R.string.r_period, from.format(DATE), today.format(DATE), days))
         w.text(ctx.getString(R.string.r_created, LocalDateTime.now().format(STAMP)), color = Color.DKGRAY, gapAfter = 10f)
 
-        val counted = all.filter { it.state == DoseState.TAKEN || it.state == DoseState.SKIPPED || it.state == DoseState.MISSED }
+        val counted = all.filter {
+            !it.medicine.asNeeded && (it.state == DoseState.TAKEN || it.state == DoseState.SKIPPED || it.state == DoseState.MISSED)
+        }
         val pct = Doses.adherence(all)
         w.text(
             if (pct == null) ctx.getString(R.string.r_none)
@@ -167,13 +174,27 @@ object ReportPdf {
             )
         }
 
+        if (diary.isNotEmpty()) {
+            w.space(6f)
+            w.text(ctx.getString(R.string.r_diary), size = 13f, bold = true, gapAfter = 6f)
+            val stamp = DateTimeFormatter.ofPattern("dd.MM HH:mm")
+            for (e in diary.sortedByDescending { it.time }) {
+                val whenText = java.time.Instant.ofEpochMilli(e.time).atZone(java.time.ZoneId.systemDefault()).format(stamp)
+                w.text(
+                    "$whenText  ${com.medclock.data.Health.label(ctx, e.type)}: ${com.medclock.data.Health.value(ctx, e)}",
+                    indent = 10f,
+                    gapAfter = 2f,
+                )
+            }
+        }
+
         w.space(6f)
         w.text(ctx.getString(R.string.r_log), size = 13f, bold = true, gapAfter = 6f)
         for ((date, items) in byDay.entries.sortedByDescending { it.key }) {
             if (items.isEmpty()) continue
             w.text(date.format(dayFmt).replaceFirstChar { it.titlecase(loc) }, size = 10.5f, bold = true, gapAfter = 3f)
             for (i in items) {
-                val name = listOf(i.medicine.name, i.medicine.dose).filter { it.isNotBlank() }.joinToString(" · ")
+                val name = listOf(i.medicine.name, Schedule.doseOn(i.medicine, date)).filter { it.isNotBlank() }.joinToString(" · ")
                 w.doseRow(Schedule.timeText(i.time), name, stateText(ctx, i), stateColor(i.state))
             }
             w.space(6f)

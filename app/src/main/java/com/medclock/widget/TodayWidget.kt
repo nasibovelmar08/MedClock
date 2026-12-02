@@ -46,7 +46,7 @@ object WidgetUpdater {
 
         val now = System.currentTimeMillis()
         val today = Schedule.toDate(now)
-        val meds = App.db.medicines().getAll()
+        val meds = App.db.medicines().getAll().filter { it.profileId == com.medclock.data.ProfileState.current }
         val logs = App.db.logs().getRange(Schedule.dayStart(today), Schedule.dayStart(today.plusDays(1)))
         val items = Doses.forDay(today, meds, logs, now)
         val taken = items.count { it.state == DoseState.TAKEN }
@@ -62,7 +62,7 @@ object WidgetUpdater {
             next != null -> {
                 label = ctx.getString(if (next.state == DoseState.DUE) R.string.state_due else R.string.w_next)
                 time = Schedule.timeText(next.time)
-                name = listOf(next.medicine.name, next.medicine.dose).filter { it.isNotBlank() }.joinToString(" · ")
+                name = listOf(next.medicine.name, Schedule.doseOn(next.medicine, today)).filter { it.isNotBlank() }.joinToString(" · ")
             }
             meds.none { it.archivedAt == null } -> {
                 label = "MedClock"

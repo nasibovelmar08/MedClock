@@ -2,10 +2,15 @@ package com.medclock.alarm
 
 import android.content.Context
 import com.medclock.App
+import com.medclock.data.Appointment
 import com.medclock.data.DoseLog
 import com.medclock.data.Medicine
+import com.medclock.data.ProfileState
+import com.medclock.data.Schedule
+import com.medclock.util.Lang
 import com.medclock.util.Prefs
 import com.medclock.widget.WidgetUpdater
+import java.time.LocalDate
 
 /** Everything that changes a dose's state goes through here, from notifications and from the UI. */
 object DoseActions {
@@ -15,6 +20,13 @@ object DoseActions {
     suspend fun ensureLog(medId: Long, time: Long): DoseLog {
         logs.insertIgnore(DoseLog(medicineId = medId, scheduledAt = time))
         return logs.find(medId, time)!!
+    }
+
+    /** Profile name for notifications, only when there is more than one profile. */
+    suspend fun profileLabel(ctx: Context, profileId: Long): String? {
+        val all = App.db.profiles().getAll()
+        if (all.size <= 1) return null
+        return ProfileState.displayName(Lang.wrap(ctx), all.firstOrNull { it.id == profileId })
     }
 
     private suspend fun finish(ctx: Context, log: DoseLog, status: String) {
@@ -61,6 +73,37 @@ object DoseActions {
         WidgetUpdater.refresh(ctx)
     }
 
+    // --- As-needed medicines ---
+
+    data class PrnStatus(val lastTaken: Long?, val takenToday: Int)
+
+    suspend fun prnStatus(medId: Long): PrnStatus {
+        val today = LocalDate.now()
+        val todayLogs = logs.getRange(Schedule.dayStart(today), Schedule.dayStart(today.plusDays(1)))
+            .filter { it.medicineId == medId && it.status == DoseLog.TAKEN }
+        return PrnStatus(logs.lastTaken(medId)?.scheduledAt, todayLogs.size)
+    }
+
+    /** Earliest moment the next as-needed dose fits the limits, or null when it is allowed now. */
+    fun prnNextAllowed(m: Medicine, s: PrnStatus, now: Long = System.currentTimeMillis()): Long? {
+        var next: Long? = null
+        if (m.minIntervalHours > 0 && s.lastTaken != null) {
+            val t = s.lastTaken + m.minIntervalHours * 3_600_000L
+            if (t > now) next = t
+        }
+        if (m.maxPerDay > 0 && s.takenToday >= m.maxPerDay) {
+            val tomorrow = Schedule.dayStart(LocalDate.now().plusDays(1))
+            next = maxOf(next ?: 0L, tomorrow)
+        }
+        return next
+    }
+
+    /** "Taken now" for an as-needed medicine. */
+    suspend fun takeNow(ctx: Context, medId: Long) {
+        val now = System.currentTimeMillis() / 60_000L * 60_000L
+        finish(ctx, ensureLog(medId, now), DoseLog.TAKEN)
+    }
+
     suspend fun snooze(ctx: Context, logId: Long) {
         val log = logs.get(logId) ?: return
         if (log.status != DoseLog.PENDING) return
@@ -71,13 +114,13 @@ object DoseActions {
     /** The planned moment of a dose has come. */
     suspend fun onDue(ctx: Context, medId: Long, time: Long) {
         val med = meds.get(medId) ?: return
-        if (med.archivedAt != null) return
+        if (med.archivedAt != null || med.asNeeded) return
         // Plan the next dose first, so a failure below never breaks the chain.
         AlarmScheduler.scheduleNext(ctx, med, maxOf(time, System.currentTimeMillis()))
         val log = ensureLog(medId, time)
         WidgetUpdater.refresh(ctx)
         if (log.status != DoseLog.PENDING) return // already marked from the app
-        Notifier.showDose(ctx, log, med)
+        Notifier.showDose(ctx, log, med, profileLabel(ctx, med.profileId))
         AlarmScheduler.scheduleRenotify(ctx, log.id, System.currentTimeMillis() + Prefs.renotifyMinutes(ctx) * 60_000L)
     }
 
@@ -89,16 +132,34 @@ object DoseActions {
         if (med.archivedAt != null) return
         val updated = log.copy(renotifyCount = log.renotifyCount + 1)
         logs.update(updated)
-        Notifier.showDose(ctx, updated, med)
+        Notifier.showDose(ctx, updated, med, profileLabel(ctx, med.profileId))
         if (updated.renotifyCount < Prefs.maxRepeats(ctx)) {
             AlarmScheduler.scheduleRenotify(ctx, logId, System.currentTimeMillis() + Prefs.renotifyMinutes(ctx) * 60_000L)
+        }
+    }
+
+    suspend fun onVisit(ctx: Context, id: Long) {
+        val a = App.db.appointments().get(id) ?: return
+        if (a.done) return
+        Notifier.showVisit(ctx, a, profileLabel(ctx, a.profileId))
+    }
+
+    /** Daily check: courses that end today, tomorrow or the day after. */
+    suspend fun onDaily(ctx: Context) {
+        AlarmScheduler.scheduleDaily(ctx)
+        val today = LocalDate.now().toEpochDay()
+        for (m in meds.getActive()) {
+            val end = m.endDate ?: continue
+            if (!m.asNeeded && end in today..today + 2) Notifier.showCourseEnding(ctx, m, profileLabel(ctx, m.profileId))
         }
     }
 
     /** After boot, app update, time change, app start or restore: re-create every alarm. */
     suspend fun rescheduleAll(ctx: Context) {
         val now = System.currentTimeMillis()
-        for (m in meds.getActive()) AlarmScheduler.scheduleNext(ctx, m, now)
+        for (m in meds.getActive()) {
+            if (m.asNeeded) AlarmScheduler.cancelMedicine(ctx, m.id) else AlarmScheduler.scheduleNext(ctx, m, now)
+        }
         val maxRepeats = Prefs.maxRepeats(ctx)
         for (log in logs.getPending()) {
             val fresh = now - log.scheduledAt < 2 * 60 * 60 * 1000L
@@ -106,6 +167,8 @@ object DoseActions {
                 AlarmScheduler.scheduleRenotify(ctx, log.id, now + 30_000)
             }
         }
+        for (a in App.db.appointments().getUpcoming(now)) AlarmScheduler.scheduleVisit(ctx, a)
+        AlarmScheduler.scheduleDaily(ctx)
         WidgetUpdater.refresh(ctx)
     }
 
@@ -116,12 +179,13 @@ object DoseActions {
             Notifier.cancel(ctx, log.id)
             AlarmScheduler.cancelRenotify(ctx, log.id)
         }
+        for (a in App.db.appointments().getAll()) AlarmScheduler.cancelVisit(ctx, a.id)
     }
 
     /** Saves a new or edited medicine and plans its next reminder. */
     suspend fun saveMedicine(ctx: Context, m: Medicine): Medicine {
         val saved = if (m.id == 0L) m.copy(id = meds.insert(m)) else m.also { meds.update(it) }
-        AlarmScheduler.scheduleNext(ctx, saved)
+        if (saved.asNeeded) AlarmScheduler.cancelMedicine(ctx, saved.id) else AlarmScheduler.scheduleNext(ctx, saved)
         WidgetUpdater.refresh(ctx)
         return saved
     }
@@ -135,5 +199,18 @@ object DoseActions {
             AlarmScheduler.cancelRenotify(ctx, log.id)
         }
         WidgetUpdater.refresh(ctx)
+    }
+
+    // --- Visits ---
+
+    suspend fun saveVisit(ctx: Context, a: Appointment) {
+        val id = App.db.appointments().upsert(a)
+        val saved = if (a.id == 0L) a.copy(id = id) else a
+        AlarmScheduler.scheduleVisit(ctx, saved)
+    }
+
+    suspend fun deleteVisit(ctx: Context, a: Appointment) {
+        AlarmScheduler.cancelVisit(ctx, a.id)
+        App.db.appointments().delete(a)
     }
 }

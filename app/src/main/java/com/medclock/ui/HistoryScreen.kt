@@ -74,7 +74,8 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
     val logs by remember(rangeStart, rangeEnd) {
         App.db.logs().observeRange(Schedule.dayStart(rangeStart), Schedule.dayStart(rangeEnd))
     }.collectAsState(initial = emptyList())
-    val meds = medsState ?: emptyList()
+    val profileId = com.medclock.data.ProfileState.current
+    val meds = (medsState ?: emptyList()).filter { it.profileId == profileId }
 
     fun itemsFor(date: LocalDate): List<DoseItem> =
         if (date.isAfter(today)) emptyList() else Doses.forDay(date, meds, logs, now)

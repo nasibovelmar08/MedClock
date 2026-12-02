@@ -29,10 +29,31 @@ object Schedule {
         return result.distinct().sorted()
     }
 
-    fun timesOf(m: Medicine): List<LocalTime> =
-        if (m.scheduleType == Medicine.TYPE_INTERVAL) {
+    fun timesOf(m: Medicine): List<LocalTime> = when {
+        m.asNeeded -> emptyList()
+        m.scheduleType == Medicine.TYPE_INTERVAL ->
             intervalTimes(parseTime(m.intervalStart) ?: LocalTime.of(8, 0), m.intervalHours)
-        } else parseTimes(m.times)
+        m.scheduleType == Medicine.TYPE_ANCHOR -> Anchors.timesFor(m.anchors)
+        else -> parseTimes(m.times)
+    }
+
+    /** Dose on a date: the last dose step that has started, or the base dose. */
+    fun doseOn(m: Medicine, date: LocalDate): String {
+        val d = date.toEpochDay()
+        return parseSteps(m.doseSteps).filter { it.first <= d }.maxByOrNull { it.first }?.second ?: m.dose
+    }
+
+    fun parseSteps(s: String): List<Pair<Long, String>> =
+        s.split(';').mapNotNull { part ->
+            val i = part.indexOf('|')
+            if (i <= 0) return@mapNotNull null
+            val day = part.substring(0, i).toLongOrNull() ?: return@mapNotNull null
+            day to part.substring(i + 1)
+        }.sortedBy { it.first }
+
+    fun formatSteps(list: List<Pair<Long, String>>): String =
+        list.filter { it.second.isNotBlank() }.sortedBy { it.first }
+            .joinToString(";") { "${it.first}|${it.second.replace(";", ",").replace("|", "/")}" }
 
     fun isActiveOn(m: Medicine, date: LocalDate): Boolean {
         val d = date.toEpochDay()
@@ -74,9 +95,19 @@ object Schedule {
 
     fun summary(ctx: android.content.Context, m: Medicine): String {
         val parts = mutableListOf<String>()
-        parts += if (m.scheduleType == Medicine.TYPE_INTERVAL) {
-            ctx.getString(com.medclock.R.string.sched_every, m.intervalHours, m.intervalStart)
-        } else timesOf(m).joinToString(", ") { it.format(HHMM) }
+        if (m.asNeeded) {
+            parts += ctx.getString(com.medclock.R.string.prn_label)
+            if (m.minIntervalHours > 0) parts += ctx.getString(com.medclock.R.string.prn_min_interval_short, m.minIntervalHours)
+            if (m.maxPerDay > 0) parts += ctx.getString(com.medclock.R.string.prn_max_short, m.maxPerDay)
+            return parts.joinToString(" · ")
+        }
+        parts += when (m.scheduleType) {
+            Medicine.TYPE_INTERVAL -> ctx.getString(com.medclock.R.string.sched_every, m.intervalHours, m.intervalStart)
+            Medicine.TYPE_ANCHOR -> Anchors.parse(m.anchors).joinToString(", ") { (a, o) ->
+                Anchors.describe(ctx, a, o) + " (" + Anchors.timeOf(a, o).format(HHMM) + ")"
+            }
+            else -> timesOf(m).joinToString(", ") { it.format(HHMM) }
+        }
         parts += if (m.daysMask == Medicine.ALL_DAYS) ctx.getString(com.medclock.R.string.sched_daily)
         else (0..6).filter { m.daysMask and (1 shl it) != 0 }.joinToString(", ") { dayName(ctx, it) }
         if (m.endDate != null) {
@@ -140,8 +171,10 @@ object Doses {
 
     /** Adherence in percent over doses whose outcome is known; null when there were none. */
     fun adherence(items: List<DoseItem>): Int? {
+        // As-needed medicines have no plan, so they do not count towards adherence
         val counted = items.filter {
-            it.state == DoseState.TAKEN || it.state == DoseState.SKIPPED || it.state == DoseState.MISSED
+            !it.medicine.asNeeded &&
+                (it.state == DoseState.TAKEN || it.state == DoseState.SKIPPED || it.state == DoseState.MISSED)
         }
         if (counted.isEmpty()) return null
         return Math.round(counted.count { it.state == DoseState.TAKEN } * 100f / counted.size)

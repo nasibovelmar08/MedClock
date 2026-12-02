@@ -114,7 +114,8 @@ private fun ReminderContent(logId: Long, onDone: () -> Unit) {
             MedPhoto(med.photoPath, med.name, 160.dp)
             Spacer(Modifier.height(16.dp))
             Text(med.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            if (med.dose.isNotBlank()) Text(med.dose, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            val doseText = Schedule.doseOn(med, Schedule.toDate(log.scheduledAt))
+            if (doseText.isNotBlank()) Text(doseText, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             if (med.note.isNotBlank()) {
                 Text(med.note, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }

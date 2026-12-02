@@ -40,7 +40,7 @@ import java.time.LocalDate
 @Composable
 fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, asTab: Boolean = true, onBack: () -> Unit = {}) {
     val medsState by remember { App.db.medicines().observeActive() }.collectAsState(initial = null)
-    val meds = medsState
+    val meds = medsState?.filter { it.profileId == com.medclock.data.ProfileState.current }
     Scaffold(
         contentWindowInsets = if (asTab) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
         else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,

@@ -250,4 +250,141 @@
     <string name="phone_fix">Aktiv etmək lazımdır: %d</string>
     <string name="backup_summary">Fayla saxla və ya bərpa et</string>
     <string name="tips_title">Məsləhətlər</string>
+
+    <!-- 1.0.7 -->
+    <string name="tab_diary">Gündəlik</string>
+    <string name="tab_visits">Vizitlər</string>
+    <string name="theme_system">Sistemdəki kimi</string>
+    <string name="theme_light">İşıqlı</string>
+    <string name="theme_dark">Qaranlıq</string>
+
+    <string name="prn_label">Ehtiyac olduqda</string>
+    <string name="prn_hint">Cədvəl və xatırlatma yoxdur: qəbul edəndə «İndi qəbul etdim» düyməsinə toxunun.</string>
+    <string name="prn_min_interval">Qəbullar arasında ən azı</string>
+    <string name="prn_min_interval_short">%d saatda bir dəfədən tez yox</string>
+    <string name="prn_max_day">Gündə ən çox</string>
+    <string name="prn_max_short">gündə %d dəfəyə qədər</string>
+    <string name="prn_no_limit">Məhdudiyyətsiz</string>
+    <string name="prn_section">Ehtiyac olduqda</string>
+    <string name="prn_take_now">İndi qəbul etdim</string>
+    <string name="prn_too_early">Məhdudiyyətlərinizə görə növbəti qəbul %s-dan sonra olar. Yenə də qeyd edilsin?</string>
+    <string name="prn_anyway">Yenə də qeyd et</string>
+
+    <string name="mode_anchor">Yemək və yuxuya görə</string>
+    <string name="anchor_hint">Vaxt Ayarlardakı gün rejimindən götürülür: səhər yeməyini dəyişsəniz, xatırlatma da onunla dəyişəcək.</string>
+    <string name="anchor_add">Yemək və ya yuxu əlavə et</string>
+    <string name="anchor_wake">Oyanış</string>
+    <string name="anchor_breakfast">Səhər yeməyi</string>
+    <string name="anchor_lunch">Nahar</string>
+    <string name="anchor_dinner">Şam yeməyi</string>
+    <string name="anchor_bed">Yuxu</string>
+    <string name="anchor_at">vaxtında: %s</string>
+    <string name="anchor_before">%1$s əvvəl: %2$s</string>
+    <string name="anchor_after">%1$s sonra: %2$s</string>
+    <string name="anchor_offset_at">Həmin vaxt</string>
+    <string name="routine_title">Gün rejimi</string>
+    <string name="routine_hint">Yemək və yuxuya bağlanmış dərmanlar bu vaxtlardan istifadə edir.</string>
+
+    <string name="sec_steps">Dozanın zamanla dəyişməsi</string>
+    <string name="steps_hint">Məsələn, müəyyən gündən daha az doza. İlk dəyişikliyə qədər yuxarıdakı doza qüvvədədir.</string>
+    <string name="steps_add">Dəyişiklik əlavə et</string>
+    <string name="steps_from">%s tarixindən</string>
+
+    <string name="sec_spacing">Bununla birlikdə yox</string>
+    <string name="spacing_hint">Bu dərmanla digərləri arasında fasilə. Məlum hallar (antasidlər, dəmir, kalsium, L-tiroksin, bəzi antibiotiklər) onsuz da yoxlanılır.</string>
+    <string name="spacing_none">Qayda yoxdur</string>
+    <string name="spacing_hours">%d saat fasilə</string>
+    <string name="inter_title">Dərmanlar arasındakı fasiləni yoxlayın</string>
+    <string name="inter_warning">%1$s və %2$s: aralarında ən azı %3$d saat olsun</string>
+    <string name="inter_disclaimer">Bu, məlumat xarakterli ipucudur, tibbi tövsiyə deyil. Həkim və ya əczaçı ilə dəqiqləşdirin.</string>
+
+    <string name="h_bp">Təzyiq</string>
+    <string name="h_sugar">Şəkər</string>
+    <string name="h_temp">Temperatur</string>
+    <string name="h_pulse">Nəbz</string>
+    <string name="h_weight">Çəki</string>
+    <string name="h_side">Yan təsir</string>
+    <string name="h_unit_bp">mm c.s.</string>
+    <string name="h_unit_sugar">mmol/l</string>
+    <string name="h_unit_pulse">vurğu/dəq</string>
+    <string name="h_unit_weight">kq</string>
+    <string name="h_systolic">Yuxarı</string>
+    <string name="h_diastolic">Aşağı</string>
+    <string name="h_side_what">Nə baş verdi</string>
+    <string name="diary_add">Qeyd əlavə et</string>
+    <string name="diary_delete">Qeyd silinsin?</string>
+    <string name="diary_empty_title">Gündəlik boşdur</string>
+    <string name="diary_empty_text">Təzyiqi, şəkəri, temperaturu və ya özünüzü necə hiss etdiyinizi yazın. Qeydlər PDF hesabata düşəcək.</string>
+    <string name="r_diary">Özünü hiss etmə gündəliyi</string>
+    <string name="r_profile">Kim: %s</string>
+
+    <string name="visit_doctor">Həkim</string>
+    <string name="visit_test">Analiz</string>
+    <string name="visit_add">Yeni vizit</string>
+    <string name="visit_edit">Vizit</string>
+    <string name="visit_title_doctor">Həkim və ya klinika</string>
+    <string name="visit_title_test">Hansı analiz</string>
+    <string name="visit_note">Qeyd (ünvan, nə götürmək lazımdır)</string>
+    <string name="visit_remind">Xatırlat</string>
+    <string name="visit_no_remind">Xatırlatma</string>
+    <string name="visit_hours_before">%d saat əvvəl</string>
+    <string name="visit_days_before">%d gün əvvəl</string>
+    <string name="visits_upcoming">Qarşıdakı</string>
+    <string name="visits_past">Keçmiş</string>
+    <string name="visits_empty_title">Hələ vizit yoxdur</string>
+    <string name="visits_empty_text">Həkim qəbulunu və ya analizi əlavə edin, tətbiq əvvəlcədən xatırladacaq.</string>
+    <string name="ch_visits">Vizitlər və kurslar</string>
+    <string name="ch_visits_desc">Həkim qəbulları, analizlər və tezliklə bitəcək kurslar</string>
+    <string name="course_end_title">Kurs bitir: %s</string>
+    <string name="course_end_text">Son gün %s. Yeni resept lazımdırsa, həkimə yazılın.</string>
+
+    <string name="profiles">Profillər</string>
+    <string name="profiles_hint">Bir telefonda bir neçə nəfərin dərmanları, məsələn valideyn və ya uşaq. Xatırlatmalar hamı üçün gəlir.</string>
+    <string name="profiles_manage">İdarə et</string>
+    <string name="profile_me">Mən</string>
+    <string name="profile_add">Şəxs əlavə et</string>
+    <string name="profile_edit">Profili dəyiş</string>
+    <string name="profile_cannot_delete">Bu şəxsin hələ dərmanları var. Əvvəlcə onları silin.</string>
+
+    <string name="lock_title">Kilid</string>
+    <string name="lock_pin">PIN kodla giriş</string>
+    <string name="lock_hint">Kilid ekranındakı xatırlatmalar yenə də dərmanın adını göstərir.</string>
+    <string name="lock_change_pin">PIN-i dəyiş</string>
+    <string name="lock_biometric">Barmaq izi və ya üz</string>
+    <string name="lock_after">Yenidən kilidlə</string>
+    <string name="lock_now">Dərhal</string>
+    <string name="lock_forgot">Unudulmuş PIN bərpa olunmur: yalnız tətbiq məlumatlarını silmək kömək edir. Əvvəlcədən ehtiyat nüsxə çıxarın.</string>
+    <string name="lock_set_pin">Yeni PIN</string>
+    <string name="lock_pin_new">PIN</string>
+    <string name="lock_pin_repeat">PIN-i təkrarlayın</string>
+    <string name="lock_pin_rules">4-dən 8-ə qədər rəqəm</string>
+    <string name="lock_enter_pin">PIN kodu daxil edin</string>
+    <string name="lock_wrong">PIN yanlışdır</string>
+    <string name="lock_use_pin">PIN daxil et</string>
+
+    <!-- MyWallet kimi Ayarlar -->
+    <string name="s_lang_theme">Dil və mövzu</string>
+    <string name="profile_current">İndi göstərilir</string>
+    <string name="profile_switch">Bu şəxsi göstər</string>
+    <string name="menu_reset">Menyunu sıfırla</string>
+    <string name="menu_reset_hint">Bölmələr və yuxarı düymələr əvvəlki kimi</string>
+    <string name="menu_reset_q">Alt panel və yuxarı düymələr əvvəlki vəziyyətinə qaytarılsın?</string>
+    <string name="menu_reset_do">Sıfırla</string>
+    <string name="done">Hazır</string>
+    <string name="lock_after_min">%d dəq sonra</string>
+    <string name="sec_pin">PIN kod</string>
+    <string name="sec_pin_finger">PIN kod · barmaq izi</string>
+    <string name="lock_enable">Kilidi aktiv et</string>
+    <string name="lock_no_biometric">Telefonda barmaq izi və ya üz qurulmayıb</string>
+    <string name="lock_disable">Kilidi söndür</string>
+    <string name="lock_pin_current">Cari PIN</string>
+    <string name="lock_turn_off">Söndür</string>
+    <string name="about">Tətbiq haqqında</string>
+    <string name="whats_new">Yeniliklər</string>
+    <string name="cl_107">Bir neçə nəfər üçün profillər, özünü hiss etmə gündəliyi, həkim vizitləri və analizlər, «ehtiyac olduqda» dərmanlar, dozanın zamanla dəyişməsi, yemək və yuxuya bağlı xatırlatmalar, dərmanlar arasında fasilə, PIN kod və ya barmaq izi ilə kilid, Material You mövzusu.</string>
+    <string name="cl_106">Ayarların bölmələri bir-bir açılır.</string>
+    <string name="cl_105">Yeni menyu: sürüşdürülən bölmələr, yuxarı düymələr və «⋮». Buraxılışlar daimi açarla imzalanır.</string>
+    <string name="cl_104">Rus, Azərbaycan və ingilis dilləri.</string>
+    <string name="cl_103">Dərman ehtiyatı, vidjet, həkim üçün PDF hesabat, reseptin şəkildən oxunması, ehtiyat nüsxə.</string>
+    <string name="cl_102">«Qəbul etdim», «Təxirə sal» və «Ötür» düymələri ilə dərman xatırlatmaları, «Bu gün» və «Tarixçə» ekranları.</string>
 </resources>

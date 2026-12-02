@@ -3,7 +3,6 @@ package com.medclock.ui
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,14 +10,20 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -43,7 +48,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -55,8 +62,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -64,14 +74,19 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import coil.compose.AsyncImage
+import com.medclock.App
 import com.medclock.R
 import com.medclock.alarm.AlarmScheduler
+import com.medclock.data.ProfileState
+import com.medclock.util.AppLock
 import com.medclock.util.Lang
+import com.medclock.widget.WidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-class MainActivity : ComponentActivity() {
+/** FragmentActivity (a ComponentActivity) because the fingerprint prompt needs it. */
+class MainActivity : FragmentActivity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Lang.wrap(newBase))
     }
@@ -79,7 +94,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MedTheme { MainApp() } }
+        setContent {
+            MedTheme {
+                if (AppLock.locked) LockScreen(this) else MainApp()
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLock.onStart(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLock.onStop()
     }
 }
 
@@ -96,10 +125,16 @@ fun MainApp() {
     val scope = rememberCoroutineScope()
     val onTabs = route == null || route == TABS_ROUTE
     val tab = layout.tabs.getOrNull(pager.currentPage) ?: MenuState.TODAY
+    val profiles by remember { App.db.profiles().observeAll() }.collectAsState(initial = emptyList())
+    val profile = profiles.firstOrNull { it.id == ProfileState.current }
 
     var menuOpen by remember { mutableStateOf(false) }
     var pdfDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
+    var profileDialog by remember { mutableStateOf(false) }
+    // The shared "+" asks the diary / visits tab to open its "add" dialog
+    var diaryAdd by remember { mutableIntStateOf(0) }
+    var visitAdd by remember { mutableIntStateOf(0) }
 
     /** A tab becomes a pager page; a turned off tab or other screen opens on top. */
     fun go(target: String) {
@@ -121,6 +156,7 @@ fun MainApp() {
             }
             MenuState.B_BACKUP -> backupDialog = true
             MenuState.B_OCR -> nav.navigate("edit/0?ocr=true")
+            MenuState.B_PROFILE -> profileDialog = true
             else -> nav.navigate("settings") { launchSingleTop = true }
         }
     }
@@ -136,11 +172,27 @@ fun MainApp() {
         topBar = {
             if (onTabs) {
                 TopAppBar(
-                    title = { Text(stringResource(MenuState.tabLabel(tab))) },
+                    title = {
+                        Column {
+                            Text(stringResource(MenuState.tabLabel(tab)))
+                            // With several people on the phone, always show whose list this is
+                            if (profiles.size > 1) {
+                                Text(
+                                    ProfileState.displayName(ctx, profile),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    },
                     actions = {
                         layout.icons.forEach { id ->
                             IconButton(onClick = { runButton(id) }) {
-                                Icon(MenuState.buttonIcon(id), contentDescription = stringResource(MenuState.buttonLabel(id)))
+                                if (id == MenuState.B_PROFILE && profiles.size > 1) {
+                                    ProfileAvatar(profile, 28.dp)
+                                } else {
+                                    Icon(MenuState.buttonIcon(id), contentDescription = stringResource(MenuState.buttonLabel(id)))
+                                }
                             }
                         }
                         if (layout.hasMenu) {
@@ -187,7 +239,13 @@ fun MainApp() {
         },
         floatingActionButton = {
             if (onTabs && tab != MenuState.HISTORY) {
-                FloatingActionButton(onClick = { nav.navigate("edit/0") }) {
+                FloatingActionButton(onClick = {
+                    when (tab) {
+                        MenuState.DIARY -> diaryAdd++
+                        MenuState.VISITS -> visitAdd++
+                        else -> nav.navigate("edit/0")
+                    }
+                }) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_medicine))
                 }
             }
@@ -220,6 +278,8 @@ fun MainApp() {
                     when (layout.tabs.getOrNull(page)) {
                         MenuState.TODAY -> TodayScreen(onAdd = { nav.navigate("edit/0") }, onSettings = { nav.navigate("settings") })
                         MenuState.MEDS -> MedicinesScreen(onAdd = { nav.navigate("edit/0") }, onEdit = { nav.navigate("edit/$it") })
+                        MenuState.DIARY -> DiaryScreen(addRequest = diaryAdd, onAddHandled = { diaryAdd = 0 })
+                        MenuState.VISITS -> VisitsScreen(addRequest = visitAdd, onAddHandled = { visitAdd = 0 })
                         MenuState.HISTORY -> HistoryScreen()
                         else -> Unit
                     }
@@ -234,6 +294,8 @@ fun MainApp() {
                 )
             }
             composable("history") { HistoryScreen(asTab = false, onBack = { nav.popBackStack() }) }
+            composable("diary") { DiaryScreen(asTab = false, onBack = { nav.popBackStack() }) }
+            composable("visits") { VisitsScreen(asTab = false, onBack = { nav.popBackStack() }) }
             composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
             composable(
                 "edit/{id}?ocr={ocr}",
@@ -259,6 +321,42 @@ fun MainApp() {
             title = { Text(stringResource(R.string.backup_title)) },
             text = { Column { BackupSection(showTitle = false) } },
             confirmButton = { TextButton(onClick = { backupDialog = false }) { Text(stringResource(R.string.close)) } },
+        )
+    }
+
+    if (profileDialog) {
+        AlertDialog(
+            onDismissRequest = { profileDialog = false },
+            title = { Text(stringResource(R.string.profiles)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    profiles.forEach { p ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                ProfileState.set(ctx, p.id)
+                                WidgetUpdater.refresh(ctx.applicationContext)
+                                profileDialog = false
+                            }.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ProfileAvatar(p, 32.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                ProfileState.displayName(ctx, p),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (p.id == ProfileState.current) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    profileDialog = false
+                    nav.navigate("settings") { launchSingleTop = true }
+                }) { Text(stringResource(R.string.profiles_manage)) }
+            },
+            dismissButton = { TextButton(onClick = { profileDialog = false }) { Text(stringResource(R.string.close)) } },
         )
     }
 }

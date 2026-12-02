@@ -250,4 +250,141 @@
     <string name="phone_fix">Нужно включить: %d</string>
     <string name="backup_summary">Сохранить в файл или восстановить</string>
     <string name="tips_title">Советы</string>
+
+    <!-- 1.0.7 -->
+    <string name="tab_diary">Дневник</string>
+    <string name="tab_visits">Визиты</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+
+    <string name="prn_label">По необходимости</string>
+    <string name="prn_hint">Без расписания и напоминаний: когда примете, нажмите «Принял сейчас».</string>
+    <string name="prn_min_interval">Между приёмами не меньше</string>
+    <string name="prn_min_interval_short">не чаще чем раз в %d ч</string>
+    <string name="prn_max_day">Не больше в день</string>
+    <string name="prn_max_short">до %d в день</string>
+    <string name="prn_no_limit">Без ограничений</string>
+    <string name="prn_section">По необходимости</string>
+    <string name="prn_take_now">Принял сейчас</string>
+    <string name="prn_too_early">По вашим ограничениям следующий приём можно с %s. Всё равно отметить?</string>
+    <string name="prn_anyway">Всё равно отметить</string>
+
+    <string name="mode_anchor">К еде и сну</string>
+    <string name="anchor_hint">Время берётся из распорядка дня в Настройках: передвинете завтрак, и напоминание сдвинется вместе с ним.</string>
+    <string name="anchor_add">Добавить еду или сон</string>
+    <string name="anchor_wake">Подъём</string>
+    <string name="anchor_breakfast">Завтрак</string>
+    <string name="anchor_lunch">Обед</string>
+    <string name="anchor_dinner">Ужин</string>
+    <string name="anchor_bed">Сон</string>
+    <string name="anchor_at">во время: %s</string>
+    <string name="anchor_before">за %1$s до: %2$s</string>
+    <string name="anchor_after">через %1$s после: %2$s</string>
+    <string name="anchor_offset_at">В это время</string>
+    <string name="routine_title">Распорядок дня</string>
+    <string name="routine_hint">Это время используют лекарства, привязанные к еде и сну.</string>
+
+    <string name="sec_steps">Изменение дозы со временем</string>
+    <string name="steps_hint">Например, меньшая доза с определённого дня. До первого изменения действует доза, указанная выше.</string>
+    <string name="steps_add">Добавить изменение</string>
+    <string name="steps_from">с %s</string>
+
+    <string name="sec_spacing">Не вместе с</string>
+    <string name="spacing_hint">Интервал между этим лекарством и другими. Известные случаи (антациды, железо, кальций, L-тироксин, некоторые антибиотики) проверяются и без этого.</string>
+    <string name="spacing_none">Без правила</string>
+    <string name="spacing_hours">через %d ч</string>
+    <string name="inter_title">Проверьте интервалы между лекарствами</string>
+    <string name="inter_warning">%1$s и %2$s: держите между ними не меньше %3$d ч</string>
+    <string name="inter_disclaimer">Это справочная подсказка, а не медицинская рекомендация. Уточните у врача или фармацевта.</string>
+
+    <string name="h_bp">Давление</string>
+    <string name="h_sugar">Сахар</string>
+    <string name="h_temp">Температура</string>
+    <string name="h_pulse">Пульс</string>
+    <string name="h_weight">Вес</string>
+    <string name="h_side">Побочный эффект</string>
+    <string name="h_unit_bp">мм рт. ст.</string>
+    <string name="h_unit_sugar">ммоль/л</string>
+    <string name="h_unit_pulse">уд/мин</string>
+    <string name="h_unit_weight">кг</string>
+    <string name="h_systolic">Верхнее</string>
+    <string name="h_diastolic">Нижнее</string>
+    <string name="h_side_what">Что произошло</string>
+    <string name="diary_add">Добавить запись</string>
+    <string name="diary_delete">Удалить запись?</string>
+    <string name="diary_empty_title">Дневник пуст</string>
+    <string name="diary_empty_text">Записывайте давление, сахар, температуру или самочувствие. Записи попадут в PDF-отчёт.</string>
+    <string name="r_diary">Дневник самочувствия</string>
+    <string name="r_profile">Кто: %s</string>
+
+    <string name="visit_doctor">Врач</string>
+    <string name="visit_test">Анализ</string>
+    <string name="visit_add">Новый визит</string>
+    <string name="visit_edit">Визит</string>
+    <string name="visit_title_doctor">Врач или клиника</string>
+    <string name="visit_title_test">Какой анализ</string>
+    <string name="visit_note">Примечание (адрес, что взять)</string>
+    <string name="visit_remind">Напомнить</string>
+    <string name="visit_no_remind">Не напоминать</string>
+    <string name="visit_hours_before">за %d ч</string>
+    <string name="visit_days_before">за %d дн.</string>
+    <string name="visits_upcoming">Предстоящие</string>
+    <string name="visits_past">Прошедшие</string>
+    <string name="visits_empty_title">Визитов пока нет</string>
+    <string name="visits_empty_text">Добавьте приём у врача или анализ, и приложение напомнит заранее.</string>
+    <string name="ch_visits">Визиты и курсы</string>
+    <string name="ch_visits_desc">Приёмы у врача, анализы и курсы, которые скоро закончатся</string>
+    <string name="course_end_title">Заканчивается курс: %s</string>
+    <string name="course_end_text">Последний день %s. Если нужен новый рецепт, запишитесь к врачу.</string>
+
+    <string name="profiles">Профили</string>
+    <string name="profiles_hint">Лекарства нескольких человек на одном телефоне, например родителя или ребёнка. Напоминания приходят для всех.</string>
+    <string name="profiles_manage">Управлять</string>
+    <string name="profile_me">Я</string>
+    <string name="profile_add">Добавить человека</string>
+    <string name="profile_edit">Изменить профиль</string>
+    <string name="profile_cannot_delete">У этого человека ещё есть лекарства. Сначала удалите их.</string>
+
+    <string name="lock_title">Блокировка</string>
+    <string name="lock_pin">Вход по PIN-коду</string>
+    <string name="lock_hint">Напоминания на экране блокировки всё равно показывают название лекарства.</string>
+    <string name="lock_change_pin">Сменить PIN</string>
+    <string name="lock_biometric">Отпечаток или лицо</string>
+    <string name="lock_after">Блокировать снова через</string>
+    <string name="lock_now">Сразу</string>
+    <string name="lock_forgot">Забытый PIN восстановить нельзя: поможет только очистка данных приложения. Заранее сделайте резервную копию.</string>
+    <string name="lock_set_pin">Новый PIN</string>
+    <string name="lock_pin_new">PIN</string>
+    <string name="lock_pin_repeat">Повторите PIN</string>
+    <string name="lock_pin_rules">От 4 до 8 цифр</string>
+    <string name="lock_enter_pin">Введите PIN-код</string>
+    <string name="lock_wrong">Неверный PIN</string>
+    <string name="lock_use_pin">Ввести PIN</string>
+
+    <!-- Настройки как в MyWallet -->
+    <string name="s_lang_theme">Язык и тема</string>
+    <string name="profile_current">Показан сейчас</string>
+    <string name="profile_switch">Показать этого человека</string>
+    <string name="menu_reset">Сбросить меню</string>
+    <string name="menu_reset_hint">Вкладки и кнопки вверху как были сначала</string>
+    <string name="menu_reset_q">Вернуть нижнюю панель и кнопки вверху как было сначала?</string>
+    <string name="menu_reset_do">Сбросить</string>
+    <string name="done">Готово</string>
+    <string name="lock_after_min">через %d мин</string>
+    <string name="sec_pin">PIN-код</string>
+    <string name="sec_pin_finger">PIN-код · отпечаток</string>
+    <string name="lock_enable">Включить блокировку</string>
+    <string name="lock_no_biometric">На телефоне не настроен отпечаток или лицо</string>
+    <string name="lock_disable">Выключить блокировку</string>
+    <string name="lock_pin_current">Текущий PIN</string>
+    <string name="lock_turn_off">Выключить</string>
+    <string name="about">О приложении</string>
+    <string name="whats_new">Что нового</string>
+    <string name="cl_107">Профили для нескольких человек, дневник самочувствия, визиты к врачу и анализы, лекарства «по необходимости», изменение дозы со временем, напоминания к еде и сну, интервалы между лекарствами, блокировка PIN-кодом или отпечатком, тема Material You.</string>
+    <string name="cl_106">Разделы Настроек раскрываются по одному.</string>
+    <string name="cl_105">Новое меню: вкладки со свайпом, кнопки вверху и «⋮». Релизы подписаны постоянным ключом.</string>
+    <string name="cl_104">Русский, азербайджанский и английский.</string>
+    <string name="cl_103">Запас таблеток, виджет, PDF-отчёт для врача, распознавание рецепта с фото, резервная копия.</string>
+    <string name="cl_102">Напоминания о лекарствах с кнопками «Принял», «Отложить» и «Пропустить», экраны «Сегодня» и «История».</string>
 </resources>
