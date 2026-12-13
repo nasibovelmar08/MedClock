@@ -89,6 +89,8 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
 
+    testImplementation("junit:junit:4.13.2")
+
     // On-device text recognition for prescriptions (models are added to assets by CI)
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
 }

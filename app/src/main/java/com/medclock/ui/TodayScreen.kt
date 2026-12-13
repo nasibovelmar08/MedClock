@@ -216,7 +216,7 @@ private fun PrnCard(m: Medicine, onTake: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(m.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    listOf(Schedule.doseOn(m, java.time.LocalDate.now()), Schedule.summary(ctx, m)).filter { it.isNotBlank() }.joinToString(" · "),
+                    listOf(Schedule.doseOn(m, Schedule.today()), Schedule.summary(ctx, m)).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

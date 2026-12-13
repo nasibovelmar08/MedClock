@@ -14,7 +14,6 @@ import com.medclock.data.DoseState
 import com.medclock.data.Doses
 import com.medclock.data.Schedule
 import java.io.File
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -126,7 +125,7 @@ object ReportPdf {
         val ctx = Lang.wrap(base)
         val loc = Lang.locale(base)
         val dayFmt = DateTimeFormatter.ofPattern("d MMMM, EEEE", loc)
-        val today = LocalDate.now()
+        val today = Schedule.today()
         val from = today.minusDays((days - 1).toLong())
         val profileId = com.medclock.data.ProfileState.current
         val meds = App.db.medicines().getAll().filter { it.profileId == profileId }

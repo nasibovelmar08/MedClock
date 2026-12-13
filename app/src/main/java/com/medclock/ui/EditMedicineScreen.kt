@@ -117,9 +117,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
     var intervalHours by rememberSaveable { mutableStateOf(8) }
     var intervalStart by rememberSaveable { mutableStateOf("08:00") }
     var daysMask by rememberSaveable { mutableStateOf(Medicine.ALL_DAYS) }
-    var startDate by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var startDate by rememberSaveable { mutableStateOf(Schedule.today().toEpochDay()) }
     var hasEnd by rememberSaveable { mutableStateOf(false) }
-    var endDate by rememberSaveable { mutableStateOf(LocalDate.now().plusDays(6).toEpochDay()) }
+    var endDate by rememberSaveable { mutableStateOf(Schedule.today().plusDays(6).toEpochDay()) }
     var trackStock by rememberSaveable { mutableStateOf(false) }
     var stockText by rememberSaveable { mutableStateOf("") }
     var perDoseText by rememberSaveable { mutableStateOf("1") }
@@ -281,6 +281,12 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                     anchors = anchorsStr,
                     doseSteps = stepsStr,
                     spacing = spacingStr,
+                    // A newly set first dose time means the time here; otherwise the rhythm stays as it was
+                    zoneId = if (existing != null && existing.scheduleType == type && existing.intervalStart == intervalStart) {
+                        existing.zoneId
+                    } else {
+                        com.medclock.data.Travel.timeline.current.id
+                    },
                 )
                 // A refill above the warning level re-arms the warning
                 DoseActions.saveMedicine(ctx.applicationContext, m.copy(lowStockWarned = base.lowStockWarned && Stock.isLow(m)))

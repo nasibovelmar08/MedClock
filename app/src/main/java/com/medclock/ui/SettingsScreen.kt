@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -102,6 +103,7 @@ import com.medclock.data.Profile
 import com.medclock.data.ProfileState
 import com.medclock.data.Schedule
 import com.medclock.data.Stock
+import com.medclock.data.Travel
 import com.medclock.util.AppLock
 import com.medclock.util.Backup
 import com.medclock.util.Lang
@@ -171,6 +173,9 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // 5. Reminders: one row, settings in a window
             RemindersRow()
+
+            // Travel mode: one row, settings in a window
+            TravelRow()
 
             // 6. Phone check: one row, list in a window
             PhoneCheckRow()
@@ -689,6 +694,67 @@ private fun RemindersRow() {
                         AlarmScheduler.scheduleTest(ctx.applicationContext)
                         Toast.makeText(ctx, ctx.getString(R.string.s_test_toast), Toast.LENGTH_LONG).show()
                     }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = false }) { Text(stringResource(R.string.done)) } },
+        )
+    }
+}
+
+// ============================== Travel mode ==============================
+
+@Composable
+private fun TravelRow() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(Travel.mode) }
+    var home by remember { mutableStateOf(Travel.home) }
+    val here = java.time.ZoneId.systemDefault()
+    val modes = listOf(
+        Triple(Travel.LOCAL, stringResource(R.string.travel_local), stringResource(R.string.travel_local_hint)),
+        Triple(Travel.HOME, stringResource(R.string.travel_home), stringResource(R.string.travel_home_hint)),
+    )
+
+    fun reschedule() {
+        scope.launch(Dispatchers.IO) { DoseActions.rescheduleAll(ctx.applicationContext) }
+    }
+
+    NavRow(stringResource(R.string.travel_title), modes.first { it.first == mode }.second, Icons.Filled.Flight) { dialog = true }
+
+    if (dialog) {
+        AlertDialog(
+            onDismissRequest = { dialog = false },
+            title = { Text(stringResource(R.string.travel_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    modes.forEach { (key, title, hint) ->
+                        ListItem(
+                            colors = clear(),
+                            modifier = Modifier.selectable(selected = key == mode, role = Role.RadioButton) {
+                                mode = key
+                                Travel.setMode(ctx, key)
+                                reschedule()
+                            },
+                            leadingContent = { RadioButton(selected = key == mode, onClick = null) },
+                            headlineContent = { Text(title) },
+                            supportingContent = { Text(hint) },
+                        )
+                    }
+                    Item(stringResource(R.string.travel_home_zone), Travel.label(home), enabled = false) {}
+                    if (here != home) {
+                        Item(stringResource(R.string.travel_set_home), Travel.label(here)) {
+                            Travel.setHomeHere(ctx)
+                            home = Travel.home
+                            reschedule()
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.travel_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = false }) { Text(stringResource(R.string.done)) } },

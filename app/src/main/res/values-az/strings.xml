@@ -403,4 +403,15 @@
     <string name="backup_drive">Google Diskdə saxla</string>
     <string name="backup_drive_hint">Ehtiyat nüsxə faylı ilə Google Disk açılır. O yoxdursa, başqa tətbiq seçmək olar.</string>
     <string name="backup_restore_hint">Telefondakı və ya Google Diskdəki fayldan. Tətbiqdəki məlumatlar əvəz olunacaq.</string>
+    <string name="travel_title">Səyahət rejimi</string>
+    <string name="travel_local">Yerli vaxtla</string>
+    <string name="travel_local_hint">Hər ölkədə 8:00 elə 8:00 qalır. Artıq qəbul edilmiş doza uçuşdan sonra təkrarlanmır.</string>
+    <string name="travel_home">Ev vaxtı ilə</string>
+    <string name="travel_home_hint">Yerli saatdan asılı olmayaraq xatırlatmalar evdəki anlarda gəlir.</string>
+    <string name="travel_home_zone">Ev saat qurşağı</string>
+    <string name="travel_set_home">Cari qurşağı ev qurşağı et</string>
+    <string name="travel_note">«Hər N saatdan bir» dərmanların fasiləsi hər iki rejimdə dəyişmir. Dəqiq vaxt vacibdirsə, uzaq səfərdən əvvəl həkimdən soruşun.</string>
+    <string name="n_zone_title">Saat qurşağı dəyişdi: %s</string>
+    <string name="n_zone_local">Xatırlatmalar indi yerli vaxtla gəlir. Bunu Ayarlarda, «Səyahət rejimi» bölməsində dəyişmək olar.</string>
+    <string name="n_zone_home">Xatırlatmalar ev vaxtı ilə gəlir: %s</string>
 </resources>

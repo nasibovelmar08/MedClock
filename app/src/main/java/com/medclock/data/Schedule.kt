@@ -2,13 +2,12 @@ package com.medclock.data
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 object Schedule {
     val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val zone: ZoneId get() = ZoneId.systemDefault()
 
     fun parseTime(s: String): LocalTime? = runCatching { LocalTime.parse(s.trim(), HHMM) }.getOrNull()
 
@@ -73,17 +72,33 @@ object Schedule {
     /** All planned dose moments on a date according to the schedule (no creation filter). */
     fun rawOccurrencesOn(m: Medicine, date: LocalDate): List<Long> =
         if (!isActiveOn(m, date)) emptyList()
-        else timesOf(m).map { date.atTime(it).atZone(zone).toInstant().toEpochMilli() }
+        else timesOf(m).map { moment(m, date.atTime(it)) }.distinct().sorted()
+
+    /** "Every N hours" keeps its own zone, so a flight never changes the gap; the rest follow travel mode. */
+    private fun moment(m: Medicine, t: LocalDateTime): Long =
+        if (m.scheduleType == Medicine.TYPE_INTERVAL) t.atZone(Travel.zoneOf(m)).toInstant().toEpochMilli()
+        else Travel.timeline.resolve(t)
+
+    /** Without travel every dose falls on the date it was planned for. */
+    private fun stayedHome(m: Medicine): Boolean = Travel.timeline.segments.size == 1 &&
+        (m.scheduleType != Medicine.TYPE_INTERVAL || Travel.zoneOf(m) == Travel.timeline.current)
+
+    private fun occurrencesWithin(m: Medicine, date: LocalDate): List<Long> {
+        if (stayedHome(m)) return rawOccurrencesOn(m, date)
+        val range = dayStart(date) until dayStart(date.plusDays(1))
+        return (-1L..1L).flatMap { rawOccurrencesOn(m, date.plusDays(it)) }.filter { it in range }.distinct().sorted()
+    }
 
     /** Occurrences that existed while the medicine was in the list (for history / today). */
     fun occurrencesOn(m: Medicine, date: LocalDate): List<Long> =
-        rawOccurrencesOn(m, date).filter { t ->
+        occurrencesWithin(m, date).filter { t ->
             t >= m.createdAt - 60_000 && (m.archivedAt == null || t < m.archivedAt)
         }
 
     fun nextAfter(m: Medicine, after: Long): Long? {
         if (m.archivedAt != null) return null
-        var date = Instant.ofEpochMilli(after).atZone(zone).toLocalDate()
+        // A day earlier: after a flight a dose of "yesterday" can still be ahead
+        var date = toDate(after).minusDays(1)
         repeat(400) {
             rawOccurrencesOn(m, date).firstOrNull { it > after }?.let { return it }
             if (m.endDate != null && date.toEpochDay() > m.endDate) return null
@@ -92,12 +107,15 @@ object Schedule {
         return null
     }
 
-    fun dayStart(date: LocalDate): Long = date.atStartOfDay(zone).toInstant().toEpochMilli()
+    fun dayStart(date: LocalDate): Long = Travel.timeline.resolve(date.atStartOfDay(), gapDelay = 0)
 
-    fun toDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+    fun toDate(millis: Long): LocalDate =
+        Instant.ofEpochMilli(millis).atZone(Travel.timeline.zoneAt(millis)).toLocalDate()
+
+    fun today(): LocalDate = toDate(System.currentTimeMillis())
 
     fun timeText(millis: Long): String =
-        Instant.ofEpochMilli(millis).atZone(zone).toLocalTime().format(HHMM)
+        Instant.ofEpochMilli(millis).atZone(Travel.displayZone(millis)).toLocalTime().format(HHMM)
 
     fun dayName(ctx: android.content.Context, index: Int) = com.medclock.util.Texts.day(ctx, index)
 

@@ -52,6 +52,8 @@ data class Medicine(
     // --- 1.0.8 ---
     /** Photo of the pill itself; photoPath is the package */
     val pillPhotoPath: String? = null,
+    /** For TYPE_INTERVAL: the zone the first dose time was set in; empty = set before 1.0.8 */
+    val zoneId: String = "",
 ) {
     companion object {
         const val TYPE_TIMES = "TIMES"

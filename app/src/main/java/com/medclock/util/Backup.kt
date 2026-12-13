@@ -19,6 +19,7 @@ import com.medclock.data.Profile
 import com.medclock.data.ProfileState
 import com.medclock.data.Schedule
 import com.medclock.data.Stock
+import com.medclock.data.Travel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -68,6 +69,7 @@ object Backup {
         put("doseSteps", m.doseSteps)
         put("anchors", m.anchors)
         put("spacing", m.spacing)
+        put("zoneId", m.zoneId)
     }
 
     private fun profileToJson(p: Profile) = JSONObject().apply {
@@ -157,6 +159,7 @@ object Backup {
         doseSteps = o.optString("doseSteps", ""),
         anchors = o.optString("anchors", ""),
         spacing = o.optString("spacing", ""),
+        zoneId = o.optString("zoneId", ""),
     )
 
     private fun logToJson(l: DoseLog) = JSONObject().apply {
@@ -218,6 +221,7 @@ object Backup {
                 put("renotifyMinutes", Prefs.renotifyMinutes(ctx))
                 put("maxRepeats", Prefs.maxRepeats(ctx))
                 put("stockWarnDays", Stock.warnDays)
+                put("travel", Travel.toJson())
                 put("anchors", JSONObject().apply { Anchors.all().forEach { (k, v) -> put(k, v) } })
             })
             put("medicines", JSONArray().apply { meds.forEach { put(medToJson(it)) } })
@@ -294,6 +298,7 @@ object Backup {
         root.optJSONObject("settings")?.let { s ->
             if (s.has("renotifyMinutes")) Prefs.setRenotifyMinutes(ctx, s.getInt("renotifyMinutes"))
             if (s.has("maxRepeats")) Prefs.setMaxRepeats(ctx, s.getInt("maxRepeats"))
+            Travel.restore(ctx, s.optJSONObject("travel"))
             if (s.has("stockWarnDays")) Stock.setWarnDays(ctx, s.getInt("stockWarnDays"))
             s.optJSONObject("anchors")?.let { a ->
                 for (key in Anchors.ALL) {

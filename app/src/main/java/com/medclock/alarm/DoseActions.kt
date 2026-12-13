@@ -8,10 +8,10 @@ import com.medclock.data.Medicine
 import com.medclock.data.ProfileState
 import com.medclock.data.Schedule
 import com.medclock.data.Stock
+import com.medclock.data.Travel
 import com.medclock.util.Lang
 import com.medclock.util.Prefs
 import com.medclock.widget.WidgetUpdater
-import java.time.LocalDate
 
 /** Everything that changes a dose's state goes through here, from notifications and from the UI. */
 object DoseActions {
@@ -82,7 +82,7 @@ object DoseActions {
     data class PrnStatus(val lastTaken: Long?, val takenToday: Int)
 
     suspend fun prnStatus(medId: Long): PrnStatus {
-        val today = LocalDate.now()
+        val today = Schedule.today()
         val todayLogs = logs.getRange(Schedule.dayStart(today), Schedule.dayStart(today.plusDays(1)))
             .filter { it.medicineId == medId && it.status == DoseLog.TAKEN }
         return PrnStatus(logs.lastTaken(medId)?.scheduledAt, todayLogs.size)
@@ -96,7 +96,7 @@ object DoseActions {
             if (t > now) next = t
         }
         if (m.maxPerDay > 0 && s.takenToday >= m.maxPerDay) {
-            val tomorrow = Schedule.dayStart(LocalDate.now().plusDays(1))
+            val tomorrow = Schedule.dayStart(Schedule.today().plusDays(1))
             next = maxOf(next ?: 0L, tomorrow)
         }
         return next
@@ -151,7 +151,7 @@ object DoseActions {
     /** Daily check: medicines that are running out and courses that end today, tomorrow or the day after. */
     suspend fun onDaily(ctx: Context) {
         AlarmScheduler.scheduleDaily(ctx)
-        val today = LocalDate.now().toEpochDay()
+        val today = Schedule.today().toEpochDay()
         for (m in meds.getActive()) {
             if (!m.lowStockWarned && Stock.isLow(m)) {
                 Notifier.showLowStock(ctx, m)
@@ -165,10 +165,12 @@ object DoseActions {
 
     /** After boot, app update, time change, app start or restore: re-create every alarm. */
     suspend fun rescheduleAll(ctx: Context) {
+        val moved = Travel.sync(ctx)
         val now = System.currentTimeMillis()
         for (m in meds.getActive()) {
             if (m.asNeeded) AlarmScheduler.cancelMedicine(ctx, m.id) else AlarmScheduler.scheduleNext(ctx, m, now)
         }
+        if (moved && meds.getActive().any { !it.asNeeded }) Notifier.showZoneChanged(ctx)
         val maxRepeats = Prefs.maxRepeats(ctx)
         for (log in logs.getPending()) {
             val fresh = now - log.scheduledAt < 2 * 60 * 60 * 1000L

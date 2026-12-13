@@ -61,9 +61,9 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleRelease --no-daemon 2>&1 | tee build.log; then
+          if ! ./gradlew testReleaseUnitTest assembleRelease --no-daemon 2>&1 | tee build.log; then
             # Show compiler errors as annotations on the run page
-            grep -E "^e: |error:|What went wrong" -A2 build.log | head -40 | while IFS= read -r line; do
+            grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -40 | while IFS= read -r line; do
               echo "::error::${line}"
             done
             exit 1

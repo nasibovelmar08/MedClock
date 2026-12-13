@@ -403,4 +403,15 @@
     <string name="backup_drive">Сохранить на Google Диск</string>
     <string name="backup_drive_hint">Откроется Google Диск с файлом копии. Если его нет, можно выбрать другое приложение.</string>
     <string name="backup_restore_hint">Из файла на телефоне или на Google Диске. Данные в приложении будут заменены.</string>
+    <string name="travel_title">Режим поездки</string>
+    <string name="travel_local">По местному времени</string>
+    <string name="travel_local_hint">8:00 остаётся 8:00 в любой стране. Уже принятая доза после перелёта не повторяется.</string>
+    <string name="travel_home">По домашнему времени</string>
+    <string name="travel_home_hint">Напоминания приходят в те же моменты, что и дома, какое бы время ни было на месте.</string>
+    <string name="travel_home_zone">Домашний часовой пояс</string>
+    <string name="travel_set_home">Сделать текущий пояс домашним</string>
+    <string name="travel_note">Лекарства «каждые N часов» сохраняют интервал в обоих режимах. Если важно точное время, перед дальней поездкой спросите врача.</string>
+    <string name="n_zone_title">Часовой пояс изменился: %s</string>
+    <string name="n_zone_local">Напоминания теперь идут по местному времени. Изменить можно в Настройках, «Режим поездки».</string>
+    <string name="n_zone_home">Напоминания идут по домашнему времени: %s</string>
 </resources>

@@ -35,7 +35,6 @@ import com.medclock.R
 import androidx.compose.ui.res.stringResource
 import com.medclock.data.Medicine
 import com.medclock.data.Schedule
-import java.time.LocalDate
 
 @Composable
 fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, asTab: Boolean = true, onBack: () -> Unit = {}) {
@@ -84,7 +83,7 @@ fun MedicinesScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, asTab: Boolean = 
 private fun MedicineCard(m: Medicine, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val accent = medAccent(m)
-    val finished = m.endDate != null && m.endDate < LocalDate.now().toEpochDay()
+    val finished = m.endDate != null && m.endDate < Schedule.today().toEpochDay()
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = if (accent != null) androidx.compose.material3.CardDefaults.cardColors(containerColor = accent) else androidx.compose.material3.CardDefaults.cardColors(),
@@ -103,7 +102,7 @@ private fun MedicineCard(m: Medicine, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (finished) StatusColors.skipped else MaterialTheme.colorScheme.primary,
                 )
-                Schedule.courseDay(m, LocalDate.now())?.let { (day, total) ->
+                Schedule.courseDay(m, Schedule.today())?.let { (day, total) ->
                     Text(
                         stringResource(R.string.course_day, day, total),
                         style = MaterialTheme.typography.bodySmall,

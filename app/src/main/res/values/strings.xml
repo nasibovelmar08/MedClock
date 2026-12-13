@@ -422,4 +422,15 @@
     <string name="backup_drive">Save to Google Drive</string>
     <string name="backup_drive_hint">Opens Google Drive with the backup file. Without Drive you can choose another app.</string>
     <string name="backup_restore_hint">From a file on the phone or on Google Drive. The data in the app will be replaced.</string>
+    <string name="travel_title">Travel mode</string>
+    <string name="travel_local">By local time</string>
+    <string name="travel_local_hint">8:00 stays 8:00 in any country. A dose already taken is not repeated after a flight.</string>
+    <string name="travel_home">By home time</string>
+    <string name="travel_home_hint">Reminders come at the same moments as at home, whatever the clock shows here.</string>
+    <string name="travel_home_zone">Home time zone</string>
+    <string name="travel_set_home">Make the current zone home</string>
+    <string name="travel_note">Medicines taken every N hours keep their gap in both modes. If the exact time matters, ask your doctor before a long trip.</string>
+    <string name="n_zone_title">Time zone changed: %s</string>
+    <string name="n_zone_local">Reminders now follow the local time. You can change this in Settings, Travel mode.</string>
+    <string name="n_zone_home">Reminders still follow home time: %s</string>
 </resources>

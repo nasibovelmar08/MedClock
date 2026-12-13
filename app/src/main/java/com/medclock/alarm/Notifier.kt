@@ -18,6 +18,7 @@ import com.medclock.R
 import com.medclock.data.DoseLog
 import com.medclock.data.Medicine
 import com.medclock.data.Schedule
+import com.medclock.data.Travel
 import com.medclock.ui.ReminderActivity
 import com.medclock.util.PhotoStore
 import com.medclock.util.Lang
@@ -149,6 +150,27 @@ object Notifier {
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify("stock", med.id.toInt(), n)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** The phone moved to another time zone: says what the reminders follow now. */
+    fun showZoneChanged(base: Context) {
+        val ctx = Lang.wrap(base)
+        if (!canPost(ctx)) return
+        createVisitChannel(ctx)
+        val text = if (Travel.mode == Travel.HOME) ctx.getString(R.string.n_zone_home, Travel.label(Travel.home))
+        else ctx.getString(R.string.n_zone_local)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_VISITS)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle(ctx.getString(R.string.n_zone_title, Travel.label(java.time.ZoneId.systemDefault())))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppPi(ctx, 6))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify("zone", 1, n)
         } catch (_: SecurityException) {
         }
     }

@@ -213,10 +213,11 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-/** 1.0.7 -> 1.0.8: photo of the pill. */
+/** 1.0.7 -> 1.0.8: photo of the pill, time zone of "every N hours" medicines. */
 private val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE medicines ADD COLUMN pillPhotoPath TEXT")
+        db.execSQL("ALTER TABLE medicines ADD COLUMN zoneId TEXT NOT NULL DEFAULT ''")
     }
 }
 
