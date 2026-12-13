@@ -103,7 +103,7 @@ jobs:
         with:
           name: MedClock ${{ github.ref_name }}
           files: ${{ env.APK_NAME }}
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
 
       - name: Remove the key file
         if: always()

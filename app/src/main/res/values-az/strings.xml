@@ -414,4 +414,5 @@
     <string name="n_zone_title">Saat qurşağı dəyişdi: %s</string>
     <string name="n_zone_local">Xatırlatmalar indi yerli vaxtla gəlir. Bunu Ayarlarda, «Səyahət rejimi» bölməsində dəyişmək olar.</string>
     <string name="n_zone_home">Xatırlatmalar ev vaxtı ilə gəlir: %s</string>
+    <string name="cl_108">Başqa saat qurşaqları üçün səyahət rejimi, ehtiyat 5 günə qalanda xəbərdarlıq, günlər, həftələr və dərmanlar üzrə statistika, vidjetdə «Qəbul etdim», həbin şəkli, kursun günü, Google Diskə ehtiyat nüsxə.</string>
 </resources>
