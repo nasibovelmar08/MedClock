@@ -208,6 +208,7 @@ private const val STAT_WEEKS = 8
 
 private fun weekStart(d: LocalDate): LocalDate = d.minusDays(d.dayOfWeek.value - 1L)
 
+@Composable
 private fun percentColor(percent: Int): Color = when {
     percent >= 90 -> StatusColors.taken
     percent >= 60 -> StatusColors.partial
