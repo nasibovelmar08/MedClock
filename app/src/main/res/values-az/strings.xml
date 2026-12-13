@@ -387,4 +387,7 @@
     <string name="cl_104">Rus, Azərbaycan və ingilis dilləri.</string>
     <string name="cl_103">Dərman ehtiyatı, vidjet, həkim üçün PDF hesabat, reseptin şəkildən oxunması, ehtiyat nüsxə.</string>
     <string name="cl_102">«Qəbul etdim», «Təxirə sal» və «Ötür» düymələri ilə dərman xatırlatmaları, «Bu gün» və «Tarixçə» ekranları.</string>
+    <string name="s_stock_days">Ehtiyat bu qədər günə qalanda xəbərdar et</string>
+    <string name="refill">Aldım</string>
+    <string name="refill_how_many">Nə qədər aldınız, %s</string>
 </resources>

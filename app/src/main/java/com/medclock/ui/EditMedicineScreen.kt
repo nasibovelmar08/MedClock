@@ -266,9 +266,6 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                     stock = if (trackStock) stockValue else null,
                     stockPerDose = if (trackStock) perDose ?: 1.0 else base.stockPerDose,
                     lowStockThreshold = if (trackStock) threshold ?: 5.0 else base.lowStockThreshold,
-                    // A refill above the warning level re-arms the warning
-                    lowStockWarned = trackStock && stockValue != null && threshold != null &&
-                        stockValue <= threshold && base.lowStockWarned,
                     asNeeded = asNeeded,
                     minIntervalHours = minInterval,
                     maxPerDay = maxPerDay,
@@ -276,7 +273,8 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                     doseSteps = stepsStr,
                     spacing = spacingStr,
                 )
-                DoseActions.saveMedicine(ctx.applicationContext, m)
+                // A refill above the warning level re-arms the warning
+                DoseActions.saveMedicine(ctx.applicationContext, m.copy(lowStockWarned = base.lowStockWarned && Stock.isLow(m)))
                 if (existing?.photoPath != null && existing.photoPath != photoPath) PhotoStore.delete(existing.photoPath)
             }
             onDone()

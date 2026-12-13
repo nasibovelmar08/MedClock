@@ -101,6 +101,7 @@ import com.medclock.data.Anchors
 import com.medclock.data.Profile
 import com.medclock.data.ProfileState
 import com.medclock.data.Schedule
+import com.medclock.data.Stock
 import com.medclock.util.AppLock
 import com.medclock.util.Backup
 import com.medclock.util.Lang
@@ -653,6 +654,7 @@ private fun RemindersRow() {
     var dialog by remember { mutableStateOf(false) }
     var renotify by remember { mutableIntStateOf(Prefs.renotifyMinutes(ctx)) }
     var repeats by remember { mutableIntStateOf(Prefs.maxRepeats(ctx)) }
+    var stockDays by remember { mutableIntStateOf(Stock.warnDays) }
 
     NavRow(stringResource(R.string.s_reminders), stringResource(R.string.rem_summary, renotify, repeats), Icons.Filled.Notifications) {
         dialog = true
@@ -676,6 +678,12 @@ private fun RemindersRow() {
                     ChipsItem(stringResource(R.string.s_repeat_times), listOf(3, 6, 12), repeats, { stringResource(R.string.times_short, it) }) {
                         repeats = it
                         Prefs.setMaxRepeats(ctx, it)
+                    }
+                    ChipsItem(stringResource(R.string.s_stock_days), listOf(0, 3, 5, 7, 14), stockDays, {
+                        if (it == 0) stringResource(R.string.off) else stringResource(R.string.days_short, it)
+                    }) {
+                        stockDays = it
+                        Stock.setWarnDays(ctx, it)
                     }
                     Item(stringResource(R.string.s_test), stringResource(R.string.s_test_toast)) {
                         AlarmScheduler.scheduleTest(ctx.applicationContext)

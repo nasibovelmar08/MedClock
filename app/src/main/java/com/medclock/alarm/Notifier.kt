@@ -133,6 +133,10 @@ object Notifier {
         }
     }
 
+    fun cancelLowStock(ctx: Context, medId: Long) {
+        NotificationManagerCompat.from(ctx).cancel("stock", medId.toInt())
+    }
+
     fun canPost(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

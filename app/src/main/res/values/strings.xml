@@ -406,4 +406,7 @@
     <string name="cl_104">Russian, Azerbaijani and English.</string>
     <string name="cl_103">Pill stock, home screen widget, PDF report for the doctor, reading a prescription from a photo, backup.</string>
     <string name="cl_102">Medicine reminders with «Taken», «Snooze» and «Skip», today screen and history.</string>
+    <string name="s_stock_days">Warn to buy more when the stock lasts</string>
+    <string name="refill">Bought</string>
+    <string name="refill_how_many">How much did you buy, %s</string>
 </resources>

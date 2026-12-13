@@ -19,6 +19,7 @@ class App : Application() {
         com.medclock.ui.ThemeState.load(this)
         com.medclock.ui.MenuState.load(this)
         com.medclock.data.Anchors.load(this)
+        com.medclock.data.Stock.load(this)
         com.medclock.data.ProfileState.load(this)
         Notifier.createChannels(this)
         scope.launch { DoseActions.rescheduleAll(this@App) }

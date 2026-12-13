@@ -14,6 +14,7 @@ import com.medclock.data.HealthEntry
 import com.medclock.data.Profile
 import com.medclock.data.ProfileState
 import com.medclock.data.Schedule
+import com.medclock.data.Stock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -177,6 +178,7 @@ object Backup {
             put("settings", JSONObject().apply {
                 put("renotifyMinutes", Prefs.renotifyMinutes(ctx))
                 put("maxRepeats", Prefs.maxRepeats(ctx))
+                put("stockWarnDays", Stock.warnDays)
                 put("anchors", JSONObject().apply { Anchors.all().forEach { (k, v) -> put(k, v) } })
             })
             put("medicines", JSONArray().apply { meds.forEach { put(medToJson(it)) } })
@@ -254,6 +256,7 @@ object Backup {
         root.optJSONObject("settings")?.let { s ->
             if (s.has("renotifyMinutes")) Prefs.setRenotifyMinutes(ctx, s.getInt("renotifyMinutes"))
             if (s.has("maxRepeats")) Prefs.setMaxRepeats(ctx, s.getInt("maxRepeats"))
+            if (s.has("stockWarnDays")) Stock.setWarnDays(ctx, s.getInt("stockWarnDays"))
             s.optJSONObject("anchors")?.let { a ->
                 for (key in Anchors.ALL) {
                     Schedule.parseTime(a.optString(key, ""))?.let { Anchors.set(ctx, key, it) }

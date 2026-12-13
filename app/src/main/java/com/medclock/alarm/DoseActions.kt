@@ -7,6 +7,7 @@ import com.medclock.data.DoseLog
 import com.medclock.data.Medicine
 import com.medclock.data.ProfileState
 import com.medclock.data.Schedule
+import com.medclock.data.Stock
 import com.medclock.util.Lang
 import com.medclock.util.Prefs
 import com.medclock.widget.WidgetUpdater
@@ -44,16 +45,19 @@ object DoseActions {
     private suspend fun adjustStock(ctx: Context, medId: Long, sign: Int) {
         val m = meds.get(medId) ?: return
         val stock = m.stock ?: return
-        val newStock = maxOf(0.0, stock + sign * m.stockPerDose)
-        var warned = m.lowStockWarned
-        if (newStock > m.lowStockThreshold) warned = false
-        val updated = m.copy(stock = newStock, lowStockWarned = warned)
-        if (newStock <= m.lowStockThreshold && !warned) {
-            Notifier.showLowStock(ctx, updated)
-            meds.update(updated.copy(lowStockWarned = true))
-        } else {
-            meds.update(updated)
-        }
+        val updated = m.copy(stock = maxOf(0.0, stock + sign * m.stockPerDose))
+        val low = Stock.isLow(updated)
+        if (low && !m.lowStockWarned) Notifier.showLowStock(ctx, updated)
+        meds.update(updated.copy(lowStockWarned = low))
+    }
+
+    /** "Bought": adds to the stock and re-arms the warning. */
+    suspend fun refill(ctx: Context, medId: Long, amount: Double) {
+        val m = meds.get(medId) ?: return
+        val updated = m.copy(stock = (m.stock ?: 0.0) + amount)
+        meds.update(updated.copy(lowStockWarned = Stock.isLow(updated)))
+        Notifier.cancelLowStock(ctx, medId)
+        WidgetUpdater.refresh(ctx)
     }
 
     suspend fun setStatus(ctx: Context, logId: Long, status: String) {
@@ -144,11 +148,15 @@ object DoseActions {
         Notifier.showVisit(ctx, a, profileLabel(ctx, a.profileId))
     }
 
-    /** Daily check: courses that end today, tomorrow or the day after. */
+    /** Daily check: medicines that are running out and courses that end today, tomorrow or the day after. */
     suspend fun onDaily(ctx: Context) {
         AlarmScheduler.scheduleDaily(ctx)
         val today = LocalDate.now().toEpochDay()
         for (m in meds.getActive()) {
+            if (!m.lowStockWarned && Stock.isLow(m)) {
+                Notifier.showLowStock(ctx, m)
+                meds.update(m.copy(lowStockWarned = true))
+            }
             val end = m.endDate ?: continue
             if (!m.asNeeded && end in today..today + 2) Notifier.showCourseEnding(ctx, m, profileLabel(ctx, m.profileId))
         }

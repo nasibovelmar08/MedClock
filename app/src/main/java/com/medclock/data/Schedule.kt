@@ -194,7 +194,52 @@ object Stock {
     fun format(v: Double): String =
         if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale.getDefault(), "%.1f", v)
 
-    fun isLow(m: Medicine): Boolean = m.stock != null && m.stock <= m.lowStockThreshold
+    private const val KEY_WARN_DAYS = "stock_warn_days"
+
+    /** Warn when the stock lasts this many days or less; 0 = only by the amount set on the medicine. */
+    @Volatile
+    var warnDays: Int = 5
+        private set
+
+    private fun sp(ctx: android.content.Context) =
+        ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+
+    fun load(ctx: android.content.Context) {
+        warnDays = sp(ctx).getInt(KEY_WARN_DAYS, 5)
+    }
+
+    fun setWarnDays(ctx: android.content.Context, v: Int) {
+        warnDays = v
+        sp(ctx).edit().putInt(KEY_WARN_DAYS, v).apply()
+    }
+
+    /** Time to buy more: by the amount left or by the days it lasts. */
+    fun isLow(m: Medicine): Boolean {
+        val s = m.stock ?: return false
+        if (coversCourse(m, s)) return false
+        if (s <= m.lowStockThreshold) return true
+        val days = daysLeft(m) ?: return false
+        return warnDays > 0 && days <= warnDays
+    }
+
+    /** The course ends before the stock does, so there is nothing to buy. */
+    private fun coversCourse(m: Medicine, stock: Double): Boolean {
+        val end = m.endDate ?: return false
+        if (m.asNeeded) return false
+        val now = System.currentTimeMillis()
+        val today = Schedule.toDate(now)
+        val last = LocalDate.ofEpochDay(end)
+        if (last.isBefore(today)) return true
+        if (last.isAfter(today.plusDays(60))) return false
+        var doses = 0
+        var date = today
+        while (!date.isAfter(last)) {
+            doses += Schedule.rawOccurrencesOn(m, date).count { it > now }
+            date = date.plusDays(1)
+        }
+        // One dose of slack: the next one may have been taken a little early
+        return stock >= (doses - 1) * m.stockPerDose
+    }
 
     /** Rough number of days the stock lasts, or null when unknown. */
     fun daysLeft(m: Medicine): Int? {

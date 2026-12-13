@@ -106,6 +106,7 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
     val spacingWarnings = remember(meds, today) {
         if (meds == null) emptyList() else com.medclock.data.Interactions.warnings(ctx, meds, today)
     }
+    var refillFor by remember { mutableStateOf<Medicine?>(null) }
     var prnAsk by remember { mutableStateOf<Pair<Medicine, Long>?>(null) }
 
     fun mark(item: DoseItem, status: String) = scope.launch(Dispatchers.IO) {
@@ -140,7 +141,7 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
             }
             if (problems) item { WarningCard(onSettings) }
             val low = meds?.filter { it.archivedAt == null && com.medclock.data.Stock.isLow(it) } ?: emptyList()
-            if (low.isNotEmpty()) item { LowStockCard(low) }
+            if (low.isNotEmpty()) item { LowStockCard(low) { refillFor = it } }
             if (spacingWarnings.isNotEmpty()) item { SpacingCard(spacingWarnings) }
             val planned = items.filter { !it.medicine.asNeeded }
             when {
@@ -176,6 +177,13 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
                 }
                 items(prnMeds, key = { "prn_${it.id}" }) { m -> PrnCard(m) { takeNow(m) } }
             }
+        }
+    }
+
+    refillFor?.let { m ->
+        RefillDialog(m, onDismiss = { refillFor = null }) { amount ->
+            refillFor = null
+            scope.launch(Dispatchers.IO) { DoseActions.refill(ctx.applicationContext, m.id, amount) }
         }
     }
 
@@ -268,7 +276,34 @@ private fun WarningCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun LowStockCard(meds: List<Medicine>) {
+private fun RefillDialog(m: Medicine, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+    val ctx = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    val amount = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(m.name) },
+        text = {
+            androidx.compose.material3.OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.refill_how_many, com.medclock.data.Stock.unit(ctx, m.form))) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = amount != null, onClick = { amount?.let(onSave) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun LowStockCard(meds: List<Medicine>, onRefill: (Medicine) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
@@ -280,11 +315,15 @@ private fun LowStockCard(meds: List<Medicine>) {
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
             meds.forEach { m ->
-                Text(
-                    "${m.name}: " + (com.medclock.data.Stock.text(LocalContext.current, m) ?: ""),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${m.name}: " + (com.medclock.data.Stock.text(LocalContext.current, m) ?: ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { onRefill(m) }) { Text(stringResource(R.string.refill)) }
+                }
             }
         }
     }
