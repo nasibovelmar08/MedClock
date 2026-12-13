@@ -397,4 +397,6 @@
     <string name="stat_by_week">Həftələr üzrə</string>
     <string name="stat_by_med">Dərmanlar üzrə, 30 gün</string>
     <string name="stat_med_line">%1$d%% · buraxılıb %2$d</string>
+    <string name="r_other_meds">Digər cari dərmanlar</string>
+    <string name="r_visits">Qarşıdakı vizitlər və analizlər</string>
 </resources>

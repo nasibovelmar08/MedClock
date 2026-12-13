@@ -174,6 +174,32 @@ object ReportPdf {
             )
         }
 
+        // Current medicines without planned doses in this period (as needed, not started yet)
+        val others = meds.filter {
+            it.archivedAt == null && it.id !in byMed.keys && (it.endDate == null || it.endDate >= from.toEpochDay())
+        }.sortedBy { it.name.lowercase() }
+        if (others.isNotEmpty()) {
+            w.space(6f)
+            w.text(ctx.getString(R.string.r_other_meds), size = 13f, bold = true, gapAfter = 6f)
+            for (m in others) {
+                w.text(
+                    listOf(m.name, Schedule.doseOn(m, today), Texts.form(ctx, m.form), m.note).filter { it.isNotBlank() }.joinToString(", "),
+                    size = 11f, bold = true, gapAfter = 2f,
+                )
+                w.text(ctx.getString(R.string.r_schedule, Schedule.summary(ctx, m)), indent = 10f, color = Color.DKGRAY, gapAfter = 8f)
+            }
+        }
+
+        val visits = App.db.appointments().getUpcoming(now).filter { it.profileId == profileId }.sortedBy { it.time }
+        if (visits.isNotEmpty()) {
+            w.space(6f)
+            w.text(ctx.getString(R.string.r_visits), size = 13f, bold = true, gapAfter = 6f)
+            for (a in visits) {
+                val whenText = java.time.Instant.ofEpochMilli(a.time).atZone(java.time.ZoneId.systemDefault()).format(STAMP)
+                w.text(listOf("$whenText  ${a.title}", a.note).filter { it.isNotBlank() }.joinToString(", "), indent = 10f, gapAfter = 2f)
+            }
+        }
+
         if (diary.isNotEmpty()) {
             w.space(6f)
             w.text(ctx.getString(R.string.r_diary), size = 13f, bold = true, gapAfter = 6f)
