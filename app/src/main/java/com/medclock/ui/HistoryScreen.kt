@@ -10,18 +10,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +72,9 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var selected by remember { mutableStateOf(today) }
 
-    val rangeStart = if (month.atDay(1).isBefore(today.minusDays(29))) month.atDay(1) else today.minusDays(29)
+    // Statistics cover this week and the seven before it
+    val statStart = weekStart(today).minusWeeks(STAT_WEEKS - 1L)
+    val rangeStart = if (month.atDay(1).isBefore(statStart)) month.atDay(1) else statStart
     val rangeEnd = (if (month.atEndOfMonth().isAfter(today)) month.atEndOfMonth() else today).plusDays(1)
     val medsState by remember { App.db.medicines().observeAll() }.collectAsState(initial = null)
     val logs by remember(rangeStart, rangeEnd) {
@@ -83,8 +89,11 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
     val monthDays = remember(meds, logs, month, now) {
         (1..month.lengthOfMonth()).associate { d -> d to itemsFor(month.atDay(d)) }
     }
-    val week = remember(meds, logs, now) { Doses.adherence((0L..6L).flatMap { itemsFor(today.minusDays(it)) }) }
-    val thirty = remember(meds, logs, now) { Doses.adherence((0L..29L).flatMap { itemsFor(today.minusDays(it)) }) }
+    val statDays = remember(meds, logs, now) {
+        generateSequence(statStart) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.associateWith { itemsFor(it) }
+    }
+    val week = Doses.adherence((0L..6L).flatMap { statDays[today.minusDays(it)].orEmpty() })
+    val thirty = Doses.adherence((0L..29L).flatMap { statDays[today.minusDays(it)].orEmpty() })
     val selectedItems = remember(meds, logs, selected, now) { itemsFor(selected) }
 
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -114,6 +123,7 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
                     StatCard(stringResource(R.string.stat_30), thirty, Modifier.weight(1f))
                 }
             }
+            item { AdherenceCard(statDays, today) }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -194,6 +204,90 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
     }
 }
 
+private const val STAT_WEEKS = 8
+
+private fun weekStart(d: LocalDate): LocalDate = d.minusDays(d.dayOfWeek.value - 1L)
+
+private fun percentColor(percent: Int): Color = when {
+    percent >= 90 -> StatusColors.taken
+    percent >= 60 -> StatusColors.partial
+    else -> StatusColors.missed
+}
+
+/** Share of doses taken by day or by week, and by medicine. */
+@Composable
+private fun AdherenceCard(days: Map<LocalDate, List<DoseItem>>, today: LocalDate) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var weekly by remember { mutableStateOf(false) }
+    val bars: List<Pair<String, Int?>> = if (weekly) {
+        (STAT_WEEKS - 1 downTo 0).map { w ->
+            val monday = weekStart(today).minusWeeks(w.toLong())
+            monday.format(DateTimeFormatter.ofPattern("d.MM")) to
+                Doses.adherence((0L..6L).flatMap { days[monday.plusDays(it)].orEmpty() })
+        }
+    } else {
+        (6L downTo 0L).map { d ->
+            val date = today.minusDays(d)
+            Schedule.dayName(ctx, date.dayOfWeek.value - 1) to Doses.adherence(days[date].orEmpty())
+        }
+    }
+    val byMedicine = (0L..29L).flatMap { days[today.minusDays(it)].orEmpty() }
+        .filter { !it.medicine.asNeeded }
+        .groupBy { it.medicine.id }.values
+        .mapNotNull { list -> Doses.adherence(list)?.let { p -> Triple(list.first().medicine.name, p, list.count { it.state == DoseState.MISSED }) } }
+        .sortedBy { it.second }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !weekly, onClick = { weekly = false }, label = { Text(stringResource(R.string.stat_by_day)) })
+                FilterChip(selected = weekly, onClick = { weekly = true }, label = { Text(stringResource(R.string.stat_by_week)) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                bars.forEach { (label, pct) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            pct?.let { "$it%" } ?: "—",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Box(
+                            Modifier.fillMaxWidth().height(84.dp).padding(vertical = 4.dp)
+                                .clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            if (pct != null) {
+                                Box(Modifier.fillMaxWidth().fillMaxHeight(pct / 100f).background(percentColor(pct)))
+                            }
+                        }
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+            if (byMedicine.isNotEmpty()) {
+                Text(stringResource(R.string.stat_by_med), style = MaterialTheme.typography.titleSmall)
+                byMedicine.forEach { (name, pct, missed) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(R.string.stat_med_line, pct, missed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = percentColor(pct),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun dayColor(items: List<DoseItem>): Color? {
     val pct = Doses.adherence(items) ?: return null
@@ -263,9 +357,7 @@ private fun StatCard(title: String, percent: Int?, modifier: Modifier = Modifier
                 fontWeight = FontWeight.Bold,
                 color = when {
                     percent == null -> MaterialTheme.colorScheme.onSurface
-                    percent >= 90 -> StatusColors.taken
-                    percent >= 60 -> StatusColors.partial
-                    else -> StatusColors.missed
+                    else -> percentColor(percent)
                 },
             )
             Text(stringResource(R.string.stat_caption), style = MaterialTheme.typography.bodySmall)

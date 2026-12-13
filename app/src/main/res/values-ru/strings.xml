@@ -393,4 +393,8 @@
     <string name="course_day">Курс: день %1$d из %2$d</string>
     <string name="course_done_title">Курс закончен: %s</string>
     <string name="course_done_text">Напоминания об этом лекарстве отключились сами.</string>
+    <string name="stat_by_day">По дням</string>
+    <string name="stat_by_week">По неделям</string>
+    <string name="stat_by_med">По лекарствам, 30 дней</string>
+    <string name="stat_med_line">%1$d%% · пропущено %2$d</string>
 </resources>
