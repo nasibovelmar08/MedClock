@@ -33,6 +33,8 @@ class TodayWidget : AppWidgetProvider() {
 }
 
 object WidgetUpdater {
+    private const val TAKE_AHEAD_MS = 60 * 60 * 1000L
+
     /** Fire-and-forget refresh, safe to call from anywhere. */
     fun refresh(ctx: Context) {
         App.instance.scope.launch { runCatching { update(ctx.applicationContext) } }
@@ -99,6 +101,17 @@ object WidgetUpdater {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             setOnClickPendingIntent(R.id.widget_root, open)
+            // "Taken" for a dose that is due now or within the next hour
+            if (next != null && next.time - now <= TAKE_AHEAD_MS) {
+                setTextViewText(R.id.widget_take, ctx.getString(R.string.take))
+                setViewVisibility(R.id.widget_take, android.view.View.VISIBLE)
+                setOnClickPendingIntent(
+                    R.id.widget_take,
+                    com.medclock.alarm.AlarmScheduler.takePlannedPi(ctx, next.medicine.id, next.time),
+                )
+            } else {
+                setViewVisibility(R.id.widget_take, android.view.View.GONE)
+            }
         }
         manager.updateAppWidget(ids, views)
     }

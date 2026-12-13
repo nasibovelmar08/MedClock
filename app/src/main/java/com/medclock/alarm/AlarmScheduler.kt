@@ -19,6 +19,7 @@ object AlarmScheduler {
     const val ACTION_TAKE = "com.medclock.TAKE"
     const val ACTION_SNOOZE = "com.medclock.SNOOZE"
     const val ACTION_SKIP = "com.medclock.SKIP"
+    const val ACTION_TAKE_PLANNED = "com.medclock.TAKE_PLANNED"
     const val ACTION_TEST = "com.medclock.TEST"
 
     const val EXTRA_MED_ID = "med_id"
@@ -83,6 +84,13 @@ object AlarmScheduler {
             ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         setAlarm(ctx, System.currentTimeMillis() + delayMs, pi)
+    }
+
+    /** PendingIntent for "Taken" on the home screen widget, where the dose may not have a log yet. */
+    fun takePlannedPi(ctx: Context, medId: Long, time: Long): PendingIntent {
+        val intent = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_TAKE_PLANNED)
+            .putExtra(EXTRA_MED_ID, medId).putExtra(EXTRA_TIME, time)
+        return PendingIntent.getBroadcast(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     /** PendingIntent for a notification button. */
