@@ -957,7 +957,22 @@ private fun BackupItems(onBusy: (Boolean) -> Unit) {
     Item(stringResource(R.string.backup_save), stringResource(R.string.backup_text), enabled = !busy) {
         exportLauncher.launch("MedClock-backup-${java.time.LocalDate.now()}.zip")
     }
-    Item(stringResource(R.string.backup_restore), stringResource(R.string.restore_text), enabled = !busy) {
+    Item(stringResource(R.string.backup_drive), stringResource(R.string.backup_drive_hint), enabled = !busy) {
+        busy = true
+        onBusy(true)
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { Backup.exportToCache(ctx.applicationContext) }
+                Backup.sendToDrive(ctx, file)
+            } catch (e: Exception) {
+                Toast.makeText(ctx, ctx.getString(R.string.error_prefix, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            } finally {
+                busy = false
+                onBusy(false)
+            }
+        }
+    }
+    Item(stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_hint), enabled = !busy) {
         importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
     }
 

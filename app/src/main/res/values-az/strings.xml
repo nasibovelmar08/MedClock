@@ -400,4 +400,7 @@
     <string name="r_other_meds">Digər cari dərmanlar</string>
     <string name="r_visits">Qarşıdakı vizitlər və analizlər</string>
     <string name="sec_pill_photo">Həbin şəkli</string>
+    <string name="backup_drive">Google Diskdə saxla</string>
+    <string name="backup_drive_hint">Ehtiyat nüsxə faylı ilə Google Disk açılır. O yoxdursa, başqa tətbiq seçmək olar.</string>
+    <string name="backup_restore_hint">Telefondakı və ya Google Diskdəki fayldan. Tətbiqdəki məlumatlar əvəz olunacaq.</string>
 </resources>

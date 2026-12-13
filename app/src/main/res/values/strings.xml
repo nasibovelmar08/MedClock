@@ -419,4 +419,7 @@
     <string name="r_other_meds">Other current medicines</string>
     <string name="r_visits">Upcoming visits and tests</string>
     <string name="sec_pill_photo">Pill photo</string>
+    <string name="backup_drive">Save to Google Drive</string>
+    <string name="backup_drive_hint">Opens Google Drive with the backup file. Without Drive you can choose another app.</string>
+    <string name="backup_restore_hint">From a file on the phone or on Google Drive. The data in the app will be replaced.</string>
 </resources>

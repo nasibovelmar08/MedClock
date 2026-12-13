@@ -1,7 +1,11 @@
 package com.medclock.util
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.medclock.App
 import com.medclock.R
@@ -19,6 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -27,6 +32,7 @@ import java.util.zip.ZipOutputStream
 object Backup {
     private const val JSON_NAME = "backup.json"
     private const val PHOTOS = "photos/"
+    private const val DRIVE_PACKAGE = "com.google.android.apps.docs"
 
     data class Result(val medicines: Int, val logs: Int)
 
@@ -172,6 +178,36 @@ object Backup {
     )
 
     suspend fun export(ctx: Context, uri: Uri): Result {
+        val out = ctx.contentResolver.openOutputStream(uri) ?: error(Lang.wrap(ctx).getString(R.string.err_open_file))
+        return out.use { write(ctx, it) }
+    }
+
+    /** A backup file in the app cache, ready to be sent to Google Drive or another app. */
+    suspend fun exportToCache(ctx: Context): File {
+        val dir = File(ctx.cacheDir, "backups").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "MedClock-backup-${java.time.LocalDate.now()}.zip")
+        file.outputStream().use { write(ctx, it) }
+        return file
+    }
+
+    /** Opens Google Drive to save [file]; without Drive, the usual list of apps. */
+    fun sendToDrive(ctx: Context, file: File) {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("application/zip")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, file.name)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(file.name, uri)
+        try {
+            ctx.startActivity(Intent(send).setPackage(DRIVE_PACKAGE))
+        } catch (_: ActivityNotFoundException) {
+            ctx.startActivity(Intent.createChooser(send, null))
+        }
+    }
+
+    private suspend fun write(ctx: Context, out: OutputStream): Result {
         val meds = App.db.medicines().getAll()
         val logs = App.db.logs().getAll()
         val root = JSONObject().apply {
@@ -190,7 +226,6 @@ object Backup {
             put("health", JSONArray().apply { App.db.health().getAll().forEach { put(healthToJson(it)) } })
             put("visits", JSONArray().apply { App.db.appointments().getAll().forEach { put(visitToJson(it)) } })
         }
-        val out = ctx.contentResolver.openOutputStream(uri) ?: error(Lang.wrap(ctx).getString(R.string.err_open_file))
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(JSON_NAME))
             zip.write(root.toString().toByteArray(Charsets.UTF_8))

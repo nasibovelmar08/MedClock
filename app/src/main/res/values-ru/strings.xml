@@ -400,4 +400,7 @@
     <string name="r_other_meds">Другие текущие лекарства</string>
     <string name="r_visits">Предстоящие визиты и анализы</string>
     <string name="sec_pill_photo">Фото таблетки</string>
+    <string name="backup_drive">Сохранить на Google Диск</string>
+    <string name="backup_drive_hint">Откроется Google Диск с файлом копии. Если его нет, можно выбрать другое приложение.</string>
+    <string name="backup_restore_hint">Из файла на телефоне или на Google Диске. Данные в приложении будут заменены.</string>
 </resources>
