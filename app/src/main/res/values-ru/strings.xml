@@ -390,4 +390,7 @@
     <string name="s_stock_days">Предупреждать, когда запаса осталось на</string>
     <string name="refill">Купил</string>
     <string name="refill_how_many">Сколько куплено, %s</string>
+    <string name="course_day">Курс: день %1$d из %2$d</string>
+    <string name="course_done_title">Курс закончен: %s</string>
+    <string name="course_done_text">Напоминания об этом лекарстве отключились сами.</string>
 </resources>

@@ -103,6 +103,13 @@ private fun MedicineCard(m: Medicine, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (finished) StatusColors.skipped else MaterialTheme.colorScheme.primary,
                 )
+                Schedule.courseDay(m, LocalDate.now())?.let { (day, total) ->
+                    Text(
+                        stringResource(R.string.course_day, day, total),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 com.medclock.data.Stock.text(ctx, m)?.let { t ->
                     Text(
                         t,

@@ -409,4 +409,7 @@
     <string name="s_stock_days">Warn to buy more when the stock lasts</string>
     <string name="refill">Bought</string>
     <string name="refill_how_many">How much did you buy, %s</string>
+    <string name="course_day">Course: day %1$d of %2$d</string>
+    <string name="course_done_title">Course finished: %s</string>
+    <string name="course_done_text">Reminders for this medicine have stopped by themselves.</string>
 </resources>

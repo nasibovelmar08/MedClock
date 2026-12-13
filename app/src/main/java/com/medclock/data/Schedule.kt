@@ -62,6 +62,14 @@ object Schedule {
         return m.daysMask and (1 shl (date.dayOfWeek.value - 1)) != 0
     }
 
+    /** "Day 3 of 7" for a course with an end date, or null when there is none or it is not running. */
+    fun courseDay(m: Medicine, today: LocalDate): Pair<Int, Int>? {
+        val end = m.endDate ?: return null
+        val d = today.toEpochDay()
+        if (d < m.startDate || d > end) return null
+        return (d - m.startDate + 1).toInt() to (end - m.startDate + 1).toInt()
+    }
+
     /** All planned dose moments on a date according to the schedule (no creation filter). */
     fun rawOccurrencesOn(m: Medicine, date: LocalDate): List<Long> =
         if (!isActiveOn(m, date)) emptyList()

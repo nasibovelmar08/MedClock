@@ -113,6 +113,26 @@ object Notifier {
         }
     }
 
+    /** The day after the last day of a course: reminders have stopped by themselves. */
+    fun showCourseFinished(base: Context, med: Medicine, profileName: String?) {
+        val ctx = Lang.wrap(base)
+        if (!canPost(ctx)) return
+        createVisitChannel(ctx)
+        val text = ctx.getString(R.string.course_done_text)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_VISITS)
+            .setSmallIcon(R.drawable.ic_stat_pill)
+            .setContentTitle((profileName?.let { "$it: " } ?: "") + ctx.getString(R.string.course_done_title, med.name))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppPi(ctx, 4))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify("course", med.id.toInt(), n)
+        } catch (_: SecurityException) {
+        }
+    }
+
     fun showLowStock(base: Context, med: Medicine) {
         val ctx = Lang.wrap(base)
         if (!canPost(ctx)) return

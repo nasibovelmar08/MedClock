@@ -390,4 +390,7 @@
     <string name="s_stock_days">Ehtiyat bu qədər günə qalanda xəbərdar et</string>
     <string name="refill">Aldım</string>
     <string name="refill_how_many">Nə qədər aldınız, %s</string>
+    <string name="course_day">Kurs: %2$d gündən %1$d-ci gün</string>
+    <string name="course_done_title">Kurs bitdi: %s</string>
+    <string name="course_done_text">Bu dərmanın xatırlatmaları özü dayandı.</string>
 </resources>

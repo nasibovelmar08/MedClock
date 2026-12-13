@@ -159,6 +159,7 @@ object DoseActions {
             }
             val end = m.endDate ?: continue
             if (!m.asNeeded && end in today..today + 2) Notifier.showCourseEnding(ctx, m, profileLabel(ctx, m.profileId))
+            if (!m.asNeeded && end == today - 1) Notifier.showCourseFinished(ctx, m, profileLabel(ctx, m.profileId))
         }
     }
 
