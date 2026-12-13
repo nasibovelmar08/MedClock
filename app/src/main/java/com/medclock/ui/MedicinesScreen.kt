@@ -90,7 +90,7 @@ private fun MedicineCard(m: Medicine, onClick: () -> Unit) {
         colors = if (accent != null) androidx.compose.material3.CardDefaults.cardColors(containerColor = accent) else androidx.compose.material3.CardDefaults.cardColors(),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            MedPhoto(m.photoPath, m.name, 56.dp)
+            MedPhoto(m.photoPath ?: m.pillPhotoPath, m.name, 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(m.name, style = MaterialTheme.typography.titleMedium)

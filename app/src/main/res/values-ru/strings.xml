@@ -399,4 +399,5 @@
     <string name="stat_med_line">%1$d%% · пропущено %2$d</string>
     <string name="r_other_meds">Другие текущие лекарства</string>
     <string name="r_visits">Предстоящие визиты и анализы</string>
+    <string name="sec_pill_photo">Фото таблетки</string>
 </resources>

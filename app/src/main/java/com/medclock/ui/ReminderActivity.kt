@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,7 +112,15 @@ private fun ReminderContent(logId: Long, onDone: () -> Unit) {
             Text(stringResource(R.string.time_to_take_medicine), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Text(Schedule.timeText(log.scheduledAt), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
-            MedPhoto(med.photoPath, med.name, 160.dp)
+            // Both photos side by side, so that the pill is not mixed up
+            if (med.photoPath != null && med.pillPhotoPath != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MedPhoto(med.photoPath, med.name, 140.dp)
+                    MedPhoto(med.pillPhotoPath, med.name, 140.dp)
+                }
+            } else {
+                MedPhoto(med.photoPath ?: med.pillPhotoPath, med.name, 160.dp)
+            }
             Spacer(Modifier.height(16.dp))
             Text(med.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             val doseText = Schedule.doseOn(med, Schedule.toDate(log.scheduledAt))

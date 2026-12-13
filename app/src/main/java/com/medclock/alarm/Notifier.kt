@@ -203,7 +203,7 @@ object Notifier {
             .addAction(0, ctx.getString(R.string.take), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_TAKE, log.id))
             .addAction(0, ctx.getString(R.string.snooze_min, com.medclock.util.Prefs.SNOOZE_MINUTES), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SNOOZE, log.id))
             .addAction(0, ctx.getString(R.string.skip), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SKIP, log.id))
-        PhotoStore.thumbnail(med.photoPath, 192)?.let { builder.setLargeIcon(it) }
+        (PhotoStore.thumbnail(med.pillPhotoPath, 192) ?: PhotoStore.thumbnail(med.photoPath, 192))?.let { builder.setLargeIcon(it) }
         try {
             NotificationManagerCompat.from(ctx).notify(log.id.toInt(), builder.build())
         } catch (_: SecurityException) {

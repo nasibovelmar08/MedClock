@@ -41,6 +41,7 @@ object Backup {
         put("form", m.form)
         put("note", m.note)
         put("photo", m.photoPath?.let { File(it).name } ?: JSONObject.NULL)
+        put("pillPhoto", m.pillPhotoPath?.let { File(it).name } ?: JSONObject.NULL)
         put("scheduleType", m.scheduleType)
         put("times", m.times)
         put("intervalHours", m.intervalHours)
@@ -128,6 +129,8 @@ object Backup {
         note = o.optString("note", ""),
         photoPath = o.optNullableString("photo")?.let { File(photoDir, File(it).name) }
             ?.takeIf { it.exists() }?.absolutePath,
+        pillPhotoPath = o.optNullableString("pillPhoto")?.let { File(photoDir, File(it).name) }
+            ?.takeIf { it.exists() }?.absolutePath,
         scheduleType = o.optString("scheduleType", Medicine.TYPE_TIMES),
         times = o.optString("times", "08:00"),
         intervalHours = o.optInt("intervalHours", 8),
@@ -192,7 +195,7 @@ object Backup {
             zip.putNextEntry(ZipEntry(JSON_NAME))
             zip.write(root.toString().toByteArray(Charsets.UTF_8))
             zip.closeEntry()
-            meds.mapNotNull { it.photoPath }.map { File(it) }.filter { it.exists() }.distinctBy { it.name }.forEach { f ->
+            meds.flatMap { listOfNotNull(it.photoPath, it.pillPhotoPath) }.map { File(it) }.filter { it.exists() }.distinctBy { it.name }.forEach { f ->
                 zip.putNextEntry(ZipEntry(PHOTOS + f.name))
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()

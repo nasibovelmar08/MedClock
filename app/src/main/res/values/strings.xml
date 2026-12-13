@@ -418,4 +418,5 @@
     <string name="stat_med_line">%1$d%% · missed %2$d</string>
     <string name="r_other_meds">Other current medicines</string>
     <string name="r_visits">Upcoming visits and tests</string>
+    <string name="sec_pill_photo">Pill photo</string>
 </resources>

@@ -211,7 +211,7 @@ private fun PrnCard(m: Medicine, onTake: () -> Unit) {
     val ctx = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            MedPhoto(m.photoPath, m.name, 48.dp)
+            MedPhoto(m.photoPath ?: m.pillPhotoPath, m.name, 48.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(m.name, style = MaterialTheme.typography.titleMedium)
@@ -380,7 +380,7 @@ fun DoseCard(item: DoseItem, onTake: (() -> Unit)?, onSkip: (() -> Unit)?, onUnd
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(if (big) 88.dp else 72.dp),
                 )
-                MedPhoto(m.photoPath, m.name, if (big) 60.dp else 48.dp)
+                MedPhoto(m.photoPath ?: m.pillPhotoPath, m.name, if (big) 60.dp else 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(m.name, style = MaterialTheme.typography.titleMedium)

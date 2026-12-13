@@ -49,6 +49,9 @@ data class Medicine(
     val anchors: String = "",
     /** Spacing rules set by the person: "otherMedicineId:hours,..." */
     val spacing: String = "",
+    // --- 1.0.8 ---
+    /** Photo of the pill itself; photoPath is the package */
+    val pillPhotoPath: String? = null,
 ) {
     companion object {
         const val TYPE_TIMES = "TIMES"

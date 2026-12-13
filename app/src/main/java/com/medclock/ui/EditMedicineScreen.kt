@@ -109,6 +109,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
     var form by rememberSaveable { mutableStateOf(FORMS[0]) }
     var note by rememberSaveable { mutableStateOf("") }
     var photoPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pillPhotoPath by rememberSaveable { mutableStateOf<String?>(null) }
+    // Which photo the camera or the gallery was opened for
+    var photoForPill by rememberSaveable { mutableStateOf(false) }
     var type by rememberSaveable { mutableStateOf(Medicine.TYPE_TIMES) }
     var times by rememberSaveable { mutableStateOf("08:00") }
     var intervalHours by rememberSaveable { mutableStateOf(8) }
@@ -153,6 +156,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
             val m = withContext(Dispatchers.IO) { App.db.medicines().get(id) }
             if (m != null) {
                 name = m.name; dose = m.dose; form = m.form; note = m.note; photoPath = m.photoPath
+                pillPhotoPath = m.pillPhotoPath
                 type = m.scheduleType; times = m.times; intervalHours = m.intervalHours
                 intervalStart = m.intervalStart; daysMask = m.daysMask; startDate = m.startDate
                 hasEnd = m.endDate != null; endDate = m.endDate ?: (m.startDate + 6)
@@ -168,16 +172,20 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
         }
     }
 
+    fun setPhoto(p: String) {
+        if (photoForPill) pillPhotoPath = p else photoPath = p
+    }
+
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val p = withContext(Dispatchers.IO) { PhotoStore.importImage(ctx, uri) }
-            if (p != null) photoPath = p
+            if (p != null) setPhoto(p)
         }
     }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) scope.launch {
             val p = withContext(Dispatchers.IO) { PhotoStore.importImage(ctx, PhotoStore.newCameraUri(ctx)) }
-            if (p != null) photoPath = p
+            if (p != null) setPhoto(p)
         }
     }
 
@@ -256,6 +264,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                     form = form,
                     note = note.trim(),
                     photoPath = photoPath,
+                    pillPhotoPath = pillPhotoPath,
                     scheduleType = type,
                     times = Schedule.formatTimes(timeList),
                     intervalHours = intervalHours,
@@ -276,6 +285,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                 // A refill above the warning level re-arms the warning
                 DoseActions.saveMedicine(ctx.applicationContext, m.copy(lowStockWarned = base.lowStockWarned && Stock.isLow(m)))
                 if (existing?.photoPath != null && existing.photoPath != photoPath) PhotoStore.delete(existing.photoPath)
+                if (existing?.pillPhotoPath != null && existing.pillPhotoPath != pillPhotoPath) PhotoStore.delete(existing.pillPhotoPath)
             }
             onDone()
         }
@@ -336,16 +346,27 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                 }
             }
 
-            Section(stringResource(R.string.sec_photo))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MedPhoto(photoPath, name, 96.dp)
-                Spacer(Modifier.width(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = {
-                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text(stringResource(R.string.from_gallery)) }
-                    OutlinedButton(onClick = { takePhoto.launch(PhotoStore.newCameraUri(ctx)) }) { Text(stringResource(R.string.take_photo)) }
-                    if (photoPath != null) TextButton(onClick = { photoPath = null }) { Text(stringResource(R.string.remove_photo)) }
+            listOf(false, true).forEach { pill ->
+                val path = if (pill) pillPhotoPath else photoPath
+                Section(stringResource(if (pill) R.string.sec_pill_photo else R.string.sec_photo))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MedPhoto(path, name, 96.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = {
+                            photoForPill = pill
+                            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) { Text(stringResource(R.string.from_gallery)) }
+                        OutlinedButton(onClick = {
+                            photoForPill = pill
+                            takePhoto.launch(PhotoStore.newCameraUri(ctx))
+                        }) { Text(stringResource(R.string.take_photo)) }
+                        if (path != null) {
+                            TextButton(onClick = { if (pill) pillPhotoPath = null else photoPath = null }) {
+                                Text(stringResource(R.string.remove_photo))
+                            }
+                        }
+                    }
                 }
             }
 
