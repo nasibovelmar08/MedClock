@@ -54,6 +54,9 @@ data class Medicine(
     val pillPhotoPath: String? = null,
     /** For TYPE_INTERVAL: the zone the first dose time was set in; empty = set before 1.0.8 */
     val zoneId: String = "",
+    // --- 1.0.9 ---
+    /** For TYPE_TIMES: own times per weekday, "0=08:00,20:00;5=10:00" (0 = Monday); empty = the same times every day */
+    val dayTimes: String = "",
 ) {
     companion object {
         const val TYPE_TIMES = "TIMES"

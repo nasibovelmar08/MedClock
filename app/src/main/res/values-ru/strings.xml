@@ -94,6 +94,11 @@
     <string name="first_dose_at">Первый приём в</string>
     <string name="doses_list">Приёмы: %s</string>
     <string name="every_day">Каждый день</string>
+    <string name="same_time_all_days">Одно время для всех дней недели</string>
+    <string name="per_day_hint">Выберите день и добавьте время. Его можно сразу применить и к другим дням.</string>
+    <string name="apply_days_title">Применить %s и на другие дни?</string>
+    <string name="apply_days_text">Отметьте дни, на которые тоже поставить это время. Если ничего не отметить, время будет только для дня «%s».</string>
+    <string name="day_no_times">В этот день приёма нет</string>
     <string name="sec_course">Курс</string>
     <string name="course_start">Начало</string>
     <string name="has_end">Есть дата окончания</string>

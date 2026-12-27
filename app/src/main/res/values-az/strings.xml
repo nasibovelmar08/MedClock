@@ -94,6 +94,11 @@
     <string name="first_dose_at">İlk qəbul saatı</string>
     <string name="doses_list">Qəbullar: %s</string>
     <string name="every_day">Hər gün</string>
+    <string name="same_time_all_days">Həftənin bütün günləri üçün eyni vaxt</string>
+    <string name="per_day_hint">Günü seçin və vaxt əlavə edin. Onu dərhal digər günlərə də tətbiq etmək olar.</string>
+    <string name="apply_days_title">%s digər günlərə də tətbiq edilsin?</string>
+    <string name="apply_days_text">Bu vaxtın da qoyulacağı günləri qeyd edin. Heç nə qeyd etməsəniz, vaxt yalnız «%s» günü üçün olacaq.</string>
+    <string name="day_no_times">Bu gün qəbul yoxdur</string>
     <string name="sec_course">Kurs</string>
     <string name="course_start">Başlanğıc</string>
     <string name="has_end">Bitmə tarixi var</string>

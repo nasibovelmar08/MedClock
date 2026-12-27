@@ -105,6 +105,11 @@
     <string name="first_dose_at">First dose at</string>
     <string name="doses_list">Doses: %s</string>
     <string name="every_day">Every day</string>
+    <string name="same_time_all_days">Same time for all days of the week</string>
+    <string name="per_day_hint">Pick a day and add a time. You can apply it to other days as well.</string>
+    <string name="apply_days_title">Also use %s on other days?</string>
+    <string name="apply_days_text">Tick the days that get this time too. With nothing ticked, the time is only for %s.</string>
+    <string name="day_no_times">No doses on this day</string>
     <string name="sec_course">Course</string>
     <string name="course_start">Start</string>
     <string name="has_end">Has an end date</string>

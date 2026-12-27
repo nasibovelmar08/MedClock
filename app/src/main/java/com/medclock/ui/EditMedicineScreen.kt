@@ -114,6 +114,12 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
     var photoForPill by rememberSaveable { mutableStateOf(false) }
     var type by rememberSaveable { mutableStateOf(Medicine.TYPE_TIMES) }
     var times by rememberSaveable { mutableStateOf("08:00") }
+    // Own times for each day of the week (mode "at set times")
+    var perDay by rememberSaveable { mutableStateOf(false) }
+    var dayTimes by rememberSaveable { mutableStateOf("") }
+    var selDay by rememberSaveable { mutableStateOf(0) }
+    // A time just picked for a day: which other days should get it too
+    var applyTime by remember { mutableStateOf<LocalTime?>(null) }
     var intervalHours by rememberSaveable { mutableStateOf(8) }
     var intervalStart by rememberSaveable { mutableStateOf("08:00") }
     var daysMask by rememberSaveable { mutableStateOf(Medicine.ALL_DAYS) }
@@ -158,6 +164,8 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                 name = m.name; dose = m.dose; form = m.form; note = m.note; photoPath = m.photoPath
                 pillPhotoPath = m.pillPhotoPath
                 type = m.scheduleType; times = m.times; intervalHours = m.intervalHours
+                dayTimes = m.dayTimes; perDay = m.dayTimes.isNotBlank()
+                selDay = (0..6).firstOrNull { m.daysMask and (1 shl it) != 0 } ?: 0
                 intervalStart = m.intervalStart; daysMask = m.daysMask; startDate = m.startDate
                 hasEnd = m.endDate != null; endDate = m.endDate ?: (m.startDate + 6)
                 trackStock = m.stock != null
@@ -219,6 +227,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
         if ("times" in use && s.times != null) {
             type = Medicine.TYPE_TIMES
             times = Schedule.formatTimes(s.times)
+            perDay = false
         }
         if ("interval" in use && s.intervalHours != null) {
             type = Medicine.TYPE_INTERVAL
@@ -234,6 +243,9 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
 
     fun save() {
         val timeList = Schedule.parseTimes(times)
+        val usePerDay = perDay && type == Medicine.TYPE_TIMES
+        val dayMap = Schedule.parseDayTimes(dayTimes)
+        val activeDays = (0..6).filter { daysMask and (1 shl it) != 0 }
         val stockValue = parseNum(stockText)
         val perDose = parseNum(perDoseText)
         val threshold = parseNum(thresholdText)
@@ -242,7 +254,8 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
             trackStock && (stockValue == null || stockValue < 0) -> ctx.getString(R.string.err_stock)
             trackStock && (perDose == null || perDose <= 0) -> ctx.getString(R.string.err_per_dose)
             trackStock && (threshold == null || threshold < 0) -> ctx.getString(R.string.err_threshold)
-            !asNeeded && type == Medicine.TYPE_TIMES && timeList.isEmpty() -> ctx.getString(R.string.err_times)
+            !asNeeded && type == Medicine.TYPE_TIMES && !usePerDay && timeList.isEmpty() -> ctx.getString(R.string.err_times)
+            !asNeeded && usePerDay && activeDays.all { dayMap[it].isNullOrEmpty() } -> ctx.getString(R.string.err_times)
             !asNeeded && type == Medicine.TYPE_ANCHOR && Anchors.parse(anchorsStr).isEmpty() -> ctx.getString(R.string.err_times)
             !asNeeded && daysMask == 0 -> ctx.getString(R.string.err_days)
             hasEnd && endDate < startDate -> ctx.getString(R.string.err_dates)
@@ -281,6 +294,7 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
                     anchors = anchorsStr,
                     doseSteps = stepsStr,
                     spacing = spacingStr,
+                    dayTimes = if (usePerDay) Schedule.formatDayTimes(dayMap) else "",
                     // A newly set first dose time means the time here; otherwise the rhythm stays as it was
                     zoneId = if (existing != null && existing.scheduleType == type && existing.intervalStart == intervalStart) {
                         existing.zoneId
@@ -420,21 +434,85 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
 
                 when (type) {
                     Medicine.TYPE_TIMES -> {
-                        val list = Schedule.parseTimes(times)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            list.forEach { t ->
-                                InputChip(
-                                    selected = false,
-                                    onClick = { times = Schedule.formatTimes(list - t) },
-                                    label = { Text(t.format(Schedule.HHMM)) },
-                                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp)) },
+                        val activeDays = (0..6).filter { daysMask and (1 shl it) != 0 }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.same_time_all_days), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Switch(
+                                checked = !perDay,
+                                onCheckedChange = { same ->
+                                    if (same) {
+                                        perDay = false
+                                    } else {
+                                        // Start from the times set so far, the same on every day
+                                        if (Schedule.parseDayTimes(dayTimes).isEmpty()) {
+                                            val common = Schedule.parseTimes(times)
+                                            dayTimes = Schedule.formatDayTimes((0..6).associateWith { common })
+                                        }
+                                        if (selDay !in activeDays) selDay = activeDays.firstOrNull() ?: 0
+                                        perDay = true
+                                    }
+                                },
+                            )
+                        }
+                        if (!perDay) {
+                            val list = Schedule.parseTimes(times)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                list.forEach { t ->
+                                    InputChip(
+                                        selected = false,
+                                        onClick = { times = Schedule.formatTimes(list - t) },
+                                        label = { Text(t.format(Schedule.HHMM)) },
+                                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp)) },
+                                    )
+                                }
+                                AssistChip(
+                                    onClick = { timeDialog = "add" },
+                                    label = { Text(stringResource(R.string.add_time)) },
+                                    leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 )
                             }
-                            AssistChip(
-                                onClick = { timeDialog = "add" },
-                                label = { Text(stringResource(R.string.add_time)) },
-                                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        } else {
+                            Text(
+                                stringResource(R.string.per_day_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            val map = Schedule.parseDayTimes(dayTimes)
+                            val day = if (selDay in activeDays) selDay else activeDays.firstOrNull()
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                activeDays.forEach { i ->
+                                    FilterChip(
+                                        selected = day == i,
+                                        onClick = { selDay = i },
+                                        label = { Text(Schedule.dayName(ctx, i)) },
+                                    )
+                                }
+                            }
+                            if (day != null) {
+                                val list = map[day] ?: emptyList()
+                                if (list.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.day_no_times),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    list.forEach { t ->
+                                        InputChip(
+                                            selected = false,
+                                            onClick = { dayTimes = Schedule.formatDayTimes(map + (day to (list - t))) },
+                                            label = { Text(t.format(Schedule.HHMM)) },
+                                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp)) },
+                                        )
+                                    }
+                                    AssistChip(
+                                        onClick = { selDay = day; timeDialog = "day" },
+                                        label = { Text(stringResource(R.string.add_time)) },
+                                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    )
+                                }
+                            }
                         }
                     }
                     Medicine.TYPE_INTERVAL -> {
@@ -724,9 +802,28 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
     timeDialog?.let { mode ->
         val initial = if (mode == "interval") Schedule.parseTime(intervalStart) ?: LocalTime.of(8, 0) else LocalTime.of(8, 0)
         TimePickDialog(initial, onDismiss = { timeDialog = null }) { t ->
-            if (mode == "interval") intervalStart = t.format(Schedule.HHMM)
-            else times = Schedule.formatTimes(Schedule.parseTimes(times) + t)
+            when (mode) {
+                "interval" -> intervalStart = t.format(Schedule.HHMM)
+                "day" -> applyTime = t
+                else -> times = Schedule.formatTimes(Schedule.parseTimes(times) + t)
+            }
             timeDialog = null
+        }
+    }
+
+    applyTime?.let { t ->
+        val activeDays = (0..6).filter { daysMask and (1 shl it) != 0 }
+        ApplyDaysDialog(
+            time = t,
+            day = selDay,
+            days = activeDays.filter { it != selDay },
+            onDismiss = { applyTime = null },
+        ) { chosen ->
+            val map = Schedule.parseDayTimes(dayTimes)
+            dayTimes = Schedule.formatDayTimes(
+                (0..6).associateWith { d -> if (d in chosen || d == selDay) (map[d] ?: emptyList()) + t else map[d] ?: emptyList() },
+            )
+            applyTime = null
         }
     }
 
@@ -773,6 +870,33 @@ fun EditMedicineScreen(id: Long, onDone: () -> Unit, startOcr: Boolean = false) 
 @Composable
 private fun Section(title: String) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+}
+
+/** After a time is picked for one day: which other days get it too. Nothing ticked = only that day. */
+@Composable
+private fun ApplyDaysDialog(time: LocalTime, day: Int, days: List<Int>, onDismiss: () -> Unit, onApply: (Set<Int>) -> Unit) {
+    val ctx = LocalContext.current
+    var chosen by remember { mutableStateOf(emptySet<Int>()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.apply_days_title, time.format(Schedule.HHMM))) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.apply_days_text, Schedule.dayName(ctx, day)))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    days.forEach { i ->
+                        FilterChip(
+                            selected = i in chosen,
+                            onClick = { chosen = if (i in chosen) chosen - i else chosen + i },
+                            label = { Text(Schedule.dayName(ctx, i)) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(chosen) }) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

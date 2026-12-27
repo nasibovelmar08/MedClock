@@ -70,6 +70,7 @@ object Backup {
         put("anchors", m.anchors)
         put("spacing", m.spacing)
         put("zoneId", m.zoneId)
+        put("dayTimes", m.dayTimes)
     }
 
     private fun profileToJson(p: Profile) = JSONObject().apply {
@@ -160,6 +161,7 @@ object Backup {
         anchors = o.optString("anchors", ""),
         spacing = o.optString("spacing", ""),
         zoneId = o.optString("zoneId", ""),
+        dayTimes = o.optString("dayTimes", ""),
     )
 
     private fun logToJson(l: DoseLog) = JSONObject().apply {

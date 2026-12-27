@@ -36,6 +36,27 @@ object Schedule {
         else -> parseTimes(m.times)
     }
 
+    /** Own times per weekday (0 = Monday ... 6 = Sunday); a day that is not listed has no doses. */
+    fun parseDayTimes(s: String): Map<Int, List<LocalTime>> =
+        s.split(';').mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) return@mapNotNull null
+            val day = part.substring(0, i).trim().toIntOrNull()?.takeIf { it in 0..6 } ?: return@mapNotNull null
+            day to parseTimes(part.substring(i + 1))
+        }.toMap()
+
+    fun formatDayTimes(map: Map<Int, List<LocalTime>>): String =
+        map.filter { it.key in 0..6 && it.value.isNotEmpty() }.toSortedMap()
+            .entries.joinToString(";") { "${it.key}=${formatTimes(it.value)}" }
+
+    /** True when the medicine has its own times for each day of the week. */
+    fun hasDayTimes(m: Medicine): Boolean =
+        !m.asNeeded && m.scheduleType == Medicine.TYPE_TIMES && m.dayTimes.isNotBlank()
+
+    /** Times of day on one weekday (0 = Monday ... 6 = Sunday). */
+    fun timesOnDay(m: Medicine, day: Int): List<LocalTime> =
+        if (hasDayTimes(m)) parseDayTimes(m.dayTimes)[day] ?: emptyList() else timesOf(m)
+
     /** Dose on a date: the last dose step that has started, or the base dose. */
     fun doseOn(m: Medicine, date: LocalDate): String {
         val d = date.toEpochDay()
@@ -72,7 +93,7 @@ object Schedule {
     /** All planned dose moments on a date according to the schedule (no creation filter). */
     fun rawOccurrencesOn(m: Medicine, date: LocalDate): List<Long> =
         if (!isActiveOn(m, date)) emptyList()
-        else timesOf(m).map { moment(m, date.atTime(it)) }.distinct().sorted()
+        else timesOnDay(m, date.dayOfWeek.value - 1).map { moment(m, date.atTime(it)) }.distinct().sorted()
 
     /** "Every N hours" keeps its own zone, so a flight never changes the gap; the rest follow travel mode. */
     private fun moment(m: Medicine, t: LocalDateTime): Long =
@@ -125,6 +146,22 @@ object Schedule {
             parts += ctx.getString(com.medclock.R.string.prn_label)
             if (m.minIntervalHours > 0) parts += ctx.getString(com.medclock.R.string.prn_min_interval_short, m.minIntervalHours)
             if (m.maxPerDay > 0) parts += ctx.getString(com.medclock.R.string.prn_max_short, m.maxPerDay)
+            return parts.joinToString(" · ")
+        }
+        if (hasDayTimes(m)) {
+            // Days with the same times go together: "Mon, Tue 08:00 · Sat, Sun 10:00"
+            (0..6).filter { m.daysMask and (1 shl it) != 0 }
+                .groupBy { timesOnDay(m, it) }
+                .filterKeys { it.isNotEmpty() }
+                .forEach { (list, days) ->
+                    parts += days.joinToString(", ") { dayName(ctx, it) } + " " + list.joinToString(", ") { it.format(HHMM) }
+                }
+            if (m.endDate != null) {
+                parts += ctx.getString(
+                    com.medclock.R.string.sched_until,
+                    LocalDate.ofEpochDay(m.endDate).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
+                )
+            }
             return parts.joinToString(" · ")
         }
         parts += when (m.scheduleType) {
@@ -270,7 +307,8 @@ object Stock {
     /** Rough number of days the stock lasts, or null when unknown. */
     fun daysLeft(m: Medicine): Int? {
         val s = m.stock ?: return null
-        val perDay = Schedule.timesOf(m).size * Integer.bitCount(m.daysMask) / 7.0 * m.stockPerDose
+        val perWeek = (0..6).filter { m.daysMask and (1 shl it) != 0 }.sumOf { Schedule.timesOnDay(m, it).size }
+        val perDay = perWeek / 7.0 * m.stockPerDose
         if (perDay <= 0) return null
         return (s / perDay).toInt()
     }
