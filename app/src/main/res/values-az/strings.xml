@@ -420,5 +420,6 @@
     <string name="n_zone_local">Xatırlatmalar indi yerli vaxtla gəlir. Bunu Ayarlarda, «Səyahət rejimi» bölməsində dəyişmək olar.</string>
     <string name="n_zone_home">Xatırlatmalar ev vaxtı ilə gəlir: %s</string>
     <string name="cl_108">Başqa saat qurşaqları üçün səyahət rejimi, ehtiyat 5 günə qalanda xəbərdarlıq, günlər, həftələr və dərmanlar üzrə statistika, vidjetdə «Qəbul etdim», həbin şəkli, kursun günü, Google Diskə ehtiyat nüsxə.</string>
-    <string name="cl_109">Həftənin hər günü üçün ayrıca vaxt. «Qəbul etdim» ilə qeyd olunan qəbul «Bu gün» ekranından dərhal silinir və tarixçədə qalır, onu həmin gün orada geri qaytarmaq olar.</string>
+    <string name="cl_109">Həftənin hər günü üçün ayrıca vaxt.</string>
+    <string name="cl_110">«Qəbul etdim» ilə qeyd olunan qəbul «Bu gün» ekranından dərhal silinir və tarixçədə qalır, onu həmin gün orada geri qaytarmaq olar.</string>
 </resources>
