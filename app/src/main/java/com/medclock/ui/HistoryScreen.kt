@@ -49,6 +49,7 @@ import com.medclock.App
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.medclock.R
 import androidx.compose.ui.res.stringResource
+import com.medclock.alarm.DoseActions
 import com.medclock.data.DoseItem
 import com.medclock.data.DoseState
 import com.medclock.data.Doses
@@ -97,6 +98,7 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
     val selectedItems = remember(meds, logs, selected, now) { itemsFor(selected) }
 
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val undoScope = androidx.compose.runtime.rememberCoroutineScope()
     val loc = com.medclock.util.Lang.locale(ctx)
     Scaffold(
         contentWindowInsets = if (asTab) androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
@@ -198,7 +200,16 @@ fun HistoryScreen(asTab: Boolean = true, onBack: () -> Unit = {}) {
                 }
             }
             items(selectedItems, key = { "${it.medicine.id}_${it.time}" }) { item ->
-                DoseCard(item, onTake = null, onSkip = null, onUndo = null)
+                // A dose taken today can be taken back here: it returns to the Today screen
+                val canUndo = selected == today && item.state == DoseState.TAKEN
+                DoseCard(
+                    item,
+                    onTake = null,
+                    onSkip = null,
+                    onUndo = if (canUndo) {
+                        { undoScope.launch(Dispatchers.IO) { DoseActions.undo(ctx.applicationContext, item.medicine.id, item.time) } }
+                    } else null,
+                )
             }
         }
     }
