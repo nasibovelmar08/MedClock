@@ -439,4 +439,5 @@
     <string name="n_zone_local">Reminders now follow the local time. You can change this in Settings, Travel mode.</string>
     <string name="n_zone_home">Reminders still follow home time: %s</string>
     <string name="cl_108">Travel mode for other time zones, a warning when the stock lasts 5 days, statistics by day, week and medicine, «Taken» on the widget, a photo of the pill, the day of the course, backup to Google Drive.</string>
+    <string name="cl_109">Own medicine times for each day of the week. A dose marked «Taken» leaves the Today screen right away and stays in the history.</string>
 </resources>

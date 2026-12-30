@@ -156,7 +156,9 @@ fun TodayScreen(onAdd: () -> Unit, onSettings: () -> Unit) {
                 }
                 else -> {
                     if (planned.isNotEmpty()) item { ProgressCard(items) }
-                    items(items, key = { "${it.medicine.id}_${it.time}" }) { item ->
+                    // A taken dose leaves the list right away; it stays in the history and in the progress above
+                    val left = items.filter { it.state != DoseState.TAKEN }
+                    items(left, key = { "${it.medicine.id}_${it.time}" }) { item ->
                         DoseCard(
                             item = item,
                             onTake = { mark(item, DoseLog.TAKEN) },
