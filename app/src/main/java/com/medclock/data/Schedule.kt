@@ -193,6 +193,11 @@ data class DoseItem(
 )
 
 object Doses {
+    /** Medicines that have a dose planned exactly for [time]: they share one reminder. */
+    fun dueAt(medicines: List<Medicine>, time: Long): List<Medicine> = medicines.filter {
+        it.archivedAt == null && !it.asNeeded && it.createdAt - 60_000 <= time && Schedule.nextAfter(it, time - 1) == time
+    }
+
     /** How long after the planned time an unanswered dose is shown as "waiting" before "missed". */
     const val MISSED_AFTER_MS = 2 * 60 * 60 * 1000L
 

@@ -422,4 +422,9 @@
     <string name="cl_108">Başqa saat qurşaqları üçün səyahət rejimi, ehtiyat 5 günə qalanda xəbərdarlıq, günlər, həftələr və dərmanlar üzrə statistika, vidjetdə «Qəbul etdim», həbin şəkli, kursun günü, Google Diskə ehtiyat nüsxə.</string>
     <string name="cl_109">Həftənin hər günü üçün ayrıca vaxt.</string>
     <string name="cl_110">«Qəbul etdim» ilə qeyd olunan qəbul «Bu gün» ekranından dərhal silinir və tarixçədə qalır, onu həmin gün orada geri qaytarmaq olar.</string>
+    <string name="take_all">Hamısını qəbul etdim</string>
+    <string name="skip_all">Hamısını ötür</string>
+    <string name="n_group_title">%1$s · qəbul ediləcək dərman: %2$d</string>
+    <string name="n_group_more">Daha %1$d: %2$s</string>
+    <string name="cl_111">Eyni vaxta təyin olunan dərmanlar bir bildirişdə, bir səslə gəlir. Orada «Hamısını qəbul etdim» düyməsi var, hər dərmanı ayrıca da qeyd etmək olar.</string>
 </resources>

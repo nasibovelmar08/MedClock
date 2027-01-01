@@ -15,16 +15,24 @@ import com.medclock.ui.MainActivity
  */
 object AlarmScheduler {
     const val ACTION_DUE = "com.medclock.DUE"
-    const val ACTION_RENOTIFY = "com.medclock.RENOTIFY"
+    /** Repeats everything still unanswered at one moment. Up to 1.1.0 each dose had its own "RENOTIFY" alarm. */
+    const val ACTION_RENOTIFY = "com.medclock.RENOTIFY_TIME"
     const val ACTION_TAKE = "com.medclock.TAKE"
     const val ACTION_SNOOZE = "com.medclock.SNOOZE"
     const val ACTION_SKIP = "com.medclock.SKIP"
+    const val ACTION_TAKE_ALL = "com.medclock.TAKE_ALL"
+    const val ACTION_SNOOZE_ALL = "com.medclock.SNOOZE_ALL"
+    const val ACTION_SKIP_ALL = "com.medclock.SKIP_ALL"
     const val ACTION_TAKE_PLANNED = "com.medclock.TAKE_PLANNED"
     const val ACTION_TEST = "com.medclock.TEST"
 
     const val EXTRA_MED_ID = "med_id"
     const val EXTRA_TIME = "time"
     const val EXTRA_LOG_ID = "log_id"
+    const val EXTRA_LOG_IDS = "log_ids"
+
+    /** One number for one moment (doses are planned to the minute): all its doses share a notification and a repeat. */
+    fun momentCode(time: Long): Int = (time / 60_000L).toInt()
 
     private fun am(ctx: Context) = ctx.getSystemService(AlarmManager::class.java)
 
@@ -63,19 +71,22 @@ object AlarmScheduler {
         duePi(ctx, medId, 0, PendingIntent.FLAG_NO_CREATE)?.let { am(ctx).cancel(it); it.cancel() }
     }
 
-    private fun renotifyPi(ctx: Context, logId: Long, flags: Int): PendingIntent? {
+    private fun renotifyPi(ctx: Context, time: Long, flags: Int): PendingIntent? {
         val intent = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_RENOTIFY)
-            .putExtra(EXTRA_LOG_ID, logId)
-        return PendingIntent.getBroadcast(ctx, logId.toInt(), intent, flags or PendingIntent.FLAG_IMMUTABLE)
+            .putExtra(EXTRA_TIME, time)
+        return PendingIntent.getBroadcast(ctx, momentCode(time), intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    fun scheduleRenotify(ctx: Context, logId: Long, at: Long) {
-        val pi = renotifyPi(ctx, logId, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+    fun scheduleRenotify(ctx: Context, time: Long, at: Long) {
+        val pi = renotifyPi(ctx, time, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
         setAlarm(ctx, at, pi)
     }
 
-    fun cancelRenotify(ctx: Context, logId: Long) {
-        renotifyPi(ctx, logId, PendingIntent.FLAG_NO_CREATE)?.let { am(ctx).cancel(it); it.cancel() }
+    /** True when a repeat (or a snooze) of the doses planned for [time] is already set. */
+    fun hasRenotify(ctx: Context, time: Long): Boolean = renotifyPi(ctx, time, PendingIntent.FLAG_NO_CREATE) != null
+
+    fun cancelRenotify(ctx: Context, time: Long) {
+        renotifyPi(ctx, time, PendingIntent.FLAG_NO_CREATE)?.let { am(ctx).cancel(it); it.cancel() }
     }
 
     fun scheduleTest(ctx: Context, delayMs: Long = 10_000) {
@@ -93,7 +104,16 @@ object AlarmScheduler {
         return PendingIntent.getBroadcast(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** PendingIntent for a notification button. */
+    /** PendingIntent for a button that answers exactly the doses [logIds] shown in the notification of [time]. */
+    fun groupPi(ctx: Context, action: String, time: Long, logIds: List<Long>): PendingIntent {
+        val intent = Intent(ctx, AlarmReceiver::class.java).setAction(action)
+            .putExtra(EXTRA_TIME, time).putExtra(EXTRA_LOG_IDS, logIds.toLongArray())
+        return PendingIntent.getBroadcast(
+            ctx, momentCode(time), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** PendingIntent for the button of one dose. */
     fun actionPi(ctx: Context, action: String, logId: Long): PendingIntent {
         val intent = Intent(ctx, AlarmReceiver::class.java).setAction(action).putExtra(EXTRA_LOG_ID, logId)
         return PendingIntent.getBroadcast(

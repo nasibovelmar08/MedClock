@@ -441,4 +441,9 @@
     <string name="cl_108">Travel mode for other time zones, a warning when the stock lasts 5 days, statistics by day, week and medicine, «Taken» on the widget, a photo of the pill, the day of the course, backup to Google Drive.</string>
     <string name="cl_109">Own medicine times for each day of the week.</string>
     <string name="cl_110">A dose marked «Taken» leaves the Today screen right away and stays in the history, where today’s dose can be undone.</string>
+    <string name="take_all">All taken</string>
+    <string name="skip_all">Skip all</string>
+    <string name="n_group_title">%1$s · medicines to take: %2$d</string>
+    <string name="n_group_more">%1$d more: %2$s</string>
+    <string name="cl_111">Medicines planned for the same time come in one notification with one sound. It has an «All taken» button, and each medicine can also be marked on its own.</string>
 </resources>

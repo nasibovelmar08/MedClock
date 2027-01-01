@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -186,53 +188,133 @@ object Notifier {
         return NotificationManagerCompat.from(ctx).areNotificationsEnabled()
     }
 
-    private fun reminderPi(ctx: Context, logId: Long): PendingIntent {
+    private const val TAG_DOSES = "doses"
+
+    /** How many medicines with their own buttons fit into an expanded notification. */
+    private const val MAX_ROWS = 4
+
+    private fun reminderPi(ctx: Context, time: Long): PendingIntent {
         val intent = Intent(ctx, ReminderActivity::class.java)
-            .putExtra(AlarmScheduler.EXTRA_LOG_ID, logId)
+            .putExtra(AlarmScheduler.EXTRA_TIME, time)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         return PendingIntent.getActivity(
-            ctx, logId.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ctx, AlarmScheduler.momentCode(time), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
-    fun showDose(base: Context, log: DoseLog, med: Medicine, profileName: String? = null) {
+    /**
+     * One reminder for all the doses planned for [time]. With [alert] it rings; without, it only replaces
+     * the text of the reminder on screen. [lines] may include doses that are already answered.
+     */
+    fun showDoses(base: Context, time: Long, lines: List<DoseLine>, alert: Boolean) {
         val ctx = Lang.wrap(base)
         if (!canPost(ctx)) return
-        val doseText = Schedule.doseOn(med, Schedule.toDate(log.scheduledAt))
-        val details = listOf(doseText, med.note).filter { it.isNotBlank() }.joinToString(" · ")
-        val time = Schedule.timeText(log.scheduledAt)
-        val open = reminderPi(ctx, log.id)
+        val pending = lines.filter { it.log.status == DoseLog.PENDING }
+        if (pending.isEmpty()) return
+        val ids = pending.map { it.log.id }
+        val open = reminderPi(ctx, time)
         val builder = NotificationCompat.Builder(ctx, CHANNEL_DOSES)
             .setSmallIcon(R.drawable.ic_stat_pill)
-            .setContentTitle((profileName?.let { "$it: " } ?: "") + ctx.getString(R.string.n_title, med.name))
-            .setContentText(if (details.isBlank()) ctx.getString(R.string.n_at, time) else "$details · $time")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(
-                buildString {
-                    append(ctx.getString(R.string.n_at, time))
-                    if (doseText.isNotBlank()) append("\n").append(doseText)
-                    if (med.note.isNotBlank()) append("\n").append(med.note)
-                    if (log.renotifyCount > 0) append("\n").append(ctx.getString(R.string.n_repeat))
-                },
-            ))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setWhen(log.scheduledAt)
+            .setWhen(time)
             .setShowWhen(true)
             .setAutoCancel(false)
+            .setOnlyAlertOnce(!alert)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
-            .addAction(0, ctx.getString(R.string.take), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_TAKE, log.id))
-            .addAction(0, ctx.getString(R.string.snooze_min, com.medclock.util.Prefs.SNOOZE_MINUTES), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SNOOZE, log.id))
-            .addAction(0, ctx.getString(R.string.skip), AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_SKIP, log.id))
-        (PhotoStore.thumbnail(med.pillPhotoPath, 192) ?: PhotoStore.thumbnail(med.photoPath, 192))?.let { builder.setLargeIcon(it) }
+        val single = lines.size == 1
+        if (single) oneDose(ctx, builder, time, lines[0]) else manyDoses(ctx, builder, time, lines, pending)
+        builder
+            .addAction(
+                0, ctx.getString(if (single) R.string.take else R.string.take_all),
+                AlarmScheduler.groupPi(ctx, AlarmScheduler.ACTION_TAKE_ALL, time, ids),
+            )
+            .addAction(
+                0, ctx.getString(R.string.snooze_min, com.medclock.util.Prefs.SNOOZE_MINUTES),
+                AlarmScheduler.groupPi(ctx, AlarmScheduler.ACTION_SNOOZE_ALL, time, ids),
+            )
+            .addAction(
+                0, ctx.getString(if (single) R.string.skip else R.string.skip_all),
+                AlarmScheduler.groupPi(ctx, AlarmScheduler.ACTION_SKIP_ALL, time, ids),
+            )
         try {
-            NotificationManagerCompat.from(ctx).notify(log.id.toInt(), builder.build())
+            NotificationManagerCompat.from(ctx).notify(TAG_DOSES, AlarmScheduler.momentCode(time), builder.build())
         } catch (_: SecurityException) {
         }
     }
 
-    fun cancel(ctx: Context, logId: Long) {
+    private fun oneDose(ctx: Context, builder: NotificationCompat.Builder, time: Long, line: DoseLine) {
+        val med = line.med
+        val at = ctx.getString(R.string.n_at, Schedule.timeText(time))
+        val doseText = Schedule.doseOn(med, Schedule.toDate(time))
+        builder
+            .setContentTitle((line.profile?.let { "$it: " } ?: "") + ctx.getString(R.string.n_title, med.name))
+            .setContentText(if (line.details.isBlank()) at else "${line.details} · ${Schedule.timeText(time)}")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                buildString {
+                    append(at)
+                    if (doseText.isNotBlank()) append("\n").append(doseText)
+                    if (med.note.isNotBlank()) append("\n").append(med.note)
+                    if (line.log.renotifyCount > 0) append("\n").append(ctx.getString(R.string.n_repeat))
+                },
+            ))
+        (PhotoStore.thumbnail(med.pillPhotoPath, 192) ?: PhotoStore.thumbnail(med.photoPath, 192))?.let { builder.setLargeIcon(it) }
+    }
+
+    /** Collapsed: the names. Expanded: a row with its own "Taken" button for each medicine. */
+    private fun manyDoses(
+        ctx: Context, builder: NotificationCompat.Builder, time: Long, lines: List<DoseLine>, pending: List<DoseLine>,
+    ) {
+        val title = ctx.getString(R.string.n_group_title, Schedule.timeText(time), pending.size)
+        val names = pending.joinToString(", ") { it.title }
+        // When not everything fits, the unanswered doses come first
+        val fitting = if (lines.size <= MAX_ROWS) lines else pending
+        val rows = if (fitting.size <= MAX_ROWS) fitting else fitting.take(MAX_ROWS - 1)
+        val rest = fitting.drop(rows.size)
+        val big = RemoteViews(ctx.packageName, R.layout.notif_group)
+        big.setTextViewText(R.id.group_title, title)
+        big.removeAllViews(R.id.group_rows)
+        for (line in rows) {
+            val row = RemoteViews(ctx.packageName, R.layout.notif_group_row)
+            row.setTextViewText(R.id.row_name, line.title)
+            row.setTextViewText(R.id.row_details, line.details)
+            row.setViewVisibility(R.id.row_details, if (line.details.isBlank()) View.GONE else View.VISIBLE)
+            val waiting = line.log.status == DoseLog.PENDING
+            row.setViewVisibility(R.id.row_take, if (waiting) View.VISIBLE else View.GONE)
+            row.setViewVisibility(R.id.row_state, if (waiting) View.GONE else View.VISIBLE)
+            if (waiting) {
+                row.setTextViewText(R.id.row_take, ctx.getString(R.string.take))
+                row.setOnClickPendingIntent(R.id.row_take, AlarmScheduler.actionPi(ctx, AlarmScheduler.ACTION_TAKE, line.log.id))
+            } else {
+                row.setTextViewText(
+                    R.id.row_state,
+                    ctx.getString(if (line.log.status == DoseLog.TAKEN) R.string.state_taken else R.string.state_skipped),
+                )
+            }
+            big.addView(R.id.group_rows, row)
+        }
+        big.setViewVisibility(R.id.group_more, if (rest.isEmpty()) View.GONE else View.VISIBLE)
+        big.setTextViewText(R.id.group_more, ctx.getString(R.string.n_group_more, rest.size, rest.joinToString(", ") { it.title }))
+        builder
+            .setContentTitle(title)
+            .setContentText(names)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomBigContentView(big)
+    }
+
+    /** True while the reminder of [time] is in the notification shade. */
+    fun isShown(ctx: Context, time: Long): Boolean =
+        ctx.getSystemService(NotificationManager::class.java).activeNotifications
+            .any { it.tag == TAG_DOSES && it.id == AlarmScheduler.momentCode(time) }
+
+    fun cancelDoses(ctx: Context, time: Long) {
+        NotificationManagerCompat.from(ctx).cancel(TAG_DOSES, AlarmScheduler.momentCode(time))
+    }
+
+    /** Up to 1.1.0 every dose had a notification of its own; one may still be on screen after the update. */
+    fun cancelOld(ctx: Context, logId: Long) {
         NotificationManagerCompat.from(ctx).cancel(logId.toInt())
     }
 
