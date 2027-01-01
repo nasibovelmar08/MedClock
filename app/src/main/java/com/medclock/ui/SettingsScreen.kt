@@ -1102,6 +1102,7 @@ private fun AboutFold(open: Boolean, onToggle: () -> Unit) {
 /** "What is new" by version, newest first. */
 private object Changelog {
     fun entries(ctx: Context): List<Pair<String, String>> = listOf(
+        "1.1.2" to ctx.getString(R.string.cl_112),
         "1.1.1" to ctx.getString(R.string.cl_111),
         "1.1.0" to ctx.getString(R.string.cl_110),
         "1.0.9" to ctx.getString(R.string.cl_109),

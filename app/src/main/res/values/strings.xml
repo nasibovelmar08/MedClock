@@ -445,5 +445,6 @@
     <string name="skip_all">Skip all</string>
     <string name="n_group_title">%1$s · medicines to take: %2$d</string>
     <string name="n_group_more">%1$d more: %2$s</string>
+    <string name="cl_112">New app icon. The app takes up about half as much space, with all features kept.</string>
     <string name="cl_111">Medicines planned for the same time come in one notification with one sound. It has an «All taken» button, and each medicine can also be marked on its own.</string>
 </resources>

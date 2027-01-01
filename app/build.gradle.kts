@@ -13,8 +13,13 @@ android {
         applicationId = "com.medclock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 111
-        versionName = "1.1.1"
+        versionCode = 112
+        versionName = "1.1.2"
+
+        // Phones only: the x86 copies of the text recognition libraries serve emulators and add 15 MB.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     // Debug (test builds from every push): one shared key from the repo.
@@ -45,7 +50,9 @@ android {
             versionNameSuffix = "-test"
         }
         release {
-            isMinifyEnabled = false
+            // R8 drops unused library code (mostly the thousands of icons that are never shown).
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (!releaseStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
     }

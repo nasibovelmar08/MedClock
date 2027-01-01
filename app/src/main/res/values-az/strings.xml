@@ -426,5 +426,6 @@
     <string name="skip_all">Hamısını ötür</string>
     <string name="n_group_title">%1$s · qəbul ediləcək dərman: %2$d</string>
     <string name="n_group_more">Daha %1$d: %2$s</string>
+    <string name="cl_112">Yeni ikon. Tətbiq təxminən iki dəfə az yer tutur, bütün funksiyalar yerindədir.</string>
     <string name="cl_111">Eyni vaxta təyin olunan dərmanlar bir bildirişdə, bir səslə gəlir. Orada «Hamısını qəbul etdim» düyməsi var, hər dərmanı ayrıca da qeyd etmək olar.</string>
 </resources>
